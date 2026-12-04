@@ -1,0 +1,148 @@
+---
+/**
+ * @file LottiePlayer.astro
+ * @description Embeds an interactive vector Lottie animation with configurable source,
+ * playback speed, sizing constraints, looping, and captions using DaisyUI semantic tokens.
+ *
+ * Direct 1:1 port of Drupal Single Directory Component (SDC):
+ * `sdc_animation_lottie:lottie-player` (drupal/web/modules/custom/sdc_animation_lottie/components/lottie-player/)
+ * Status: Proof of Concept (POC) / Work in Progress (WIP).
+ *
+ * Supported features:
+ * - Direct URL or local path to .json Lottie animation file.
+ * - Sizing options: xs (120px), sm (200px), md (320px), lg (480px), full (100%).
+ * - Playback controls: autoplay, loop, playback speed multiplier, and hover-only trigger.
+ * - Optional caption rendered beneath the animation using semantic text tokens.
+ * - Integrates the official `@lottiefiles/lottie-player` web component.
+ */
+
+export interface Props {
+  /**
+   * Direct URL or local path to .json Lottie animation file.
+   * Defaults to local bundled sample animation `/sample-lottie.json`.
+   */
+  lottie_url?: string;
+  lottieUrl?: string;
+
+  /**
+   * Optional caption text rendered beneath the animation player.
+   */
+  caption?: string;
+
+  /**
+   * Player size constraint.
+   */
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'full';
+
+  /**
+   * Playback speed multiplier (e.g. 1 is normal, 2 is 2x speed, 0.5 is slow motion).
+   */
+  speed?: number;
+
+  /**
+   * Whether the animation plays automatically on load.
+   */
+  autoplay?: boolean;
+
+  /**
+   * Whether the animation replays continuously in a loop.
+   */
+  loop?: boolean;
+
+  /**
+   * Whether the animation only plays when the user hovers over it.
+   */
+  hover_trigger?: boolean;
+  hoverTrigger?: boolean;
+
+  /**
+   * Additional optional CSS classes.
+   */
+  class?: string;
+  className?: string;
+}
+
+const {
+  lottie_url,
+  lottieUrl = lottie_url || '/sample-lottie.json',
+  caption = '',
+  size = 'sm',
+  speed = 1,
+  autoplay = true,
+  loop = true,
+  hover_trigger,
+  hoverTrigger = hover_trigger || false,
+  class: extraClass = '',
+  className = '',
+} = Astro.props;
+
+// Sizing constraints mapped to max-width utility classes
+const sizeClasses: Record<string, string> = {
+  xs: 'max-w-[120px]',
+  sm: 'max-w-[200px]',
+  md: 'max-w-[320px]',
+  lg: 'max-w-[480px]',
+  full: 'w-full',
+};
+
+const wrapperClasses = [
+  'sdc-lottie-player-wrapper flex flex-col items-center justify-center my-4 w-full',
+  extraClass,
+  className,
+]
+  .filter(Boolean)
+  .join(' ');
+---
+
+<div class={wrapperClasses}>
+  {/* Sized inner container to constrain animation dimensions safely */}
+  <div
+    class={`lottie-inner-box w-full ${sizeClasses[size] || 'max-w-[200px]'} aspect-square flex items-center justify-center overflow-hidden`}
+  >
+    {/*
+      Official <lottie-player> web component element.
+      Attributes conditionally set matching Drupal Twig template logic.
+    */}
+    <lottie-player
+      src={lottieUrl}
+      background="transparent"
+      speed={speed}
+      style="width: 100%; height: 100%;"
+      autoplay={autoplay && !hoverTrigger ? '' : undefined}
+      loop={loop ? '' : undefined}
+      hover={hoverTrigger ? '' : undefined}
+    >
+    </lottie-player>
+  </div>
+
+  {/* Optional Caption beneath the animation */}
+  {
+    caption && (
+      <p class="lottie-caption mt-2 text-sm text-center text-base-content/70 font-medium">
+        {caption}
+      </p>
+    )
+  }
+</div>
+
+<style>
+  .sdc-lottie-player-wrapper {
+    contain: layout;
+  }
+  .sdc-lottie-player-wrapper lottie-player {
+    display: block;
+    margin: 0 auto;
+  }
+</style>
+
+<script>
+  /**
+   * Load the official LottieFiles web component runtime script once into the document.
+   */
+  if (!customElements.get('lottie-player')) {
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/@lottiefiles/lottie-player@2.0.4/dist/lottie-player.js';
+    script.async = true;
+    document.head.appendChild(script);
+  }
+</script>

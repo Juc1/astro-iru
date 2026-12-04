@@ -1,0 +1,272 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+// Import all 15 DaisyUI components ported from Drupal daisyui_sdc module
+import {
+	DaisyBadge,
+	DaisyButton,
+	DaisyCardPricing,
+	DaisyCardTeaser,
+	DaisyCardTestimonial,
+	DaisyCardWithSlots,
+	DaisyDivider,
+	DaisyDrawer,
+	DaisyHeroCentered,
+	DaisyHeroWithFigure,
+	DaisyHeroWithFigureSlots,
+	DaisyList,
+	ThemeController,
+	ThemeControllerCircles,
+	ThemeControllerToggle,
+} from 'daisyui-astro';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
+	</head>
+	<body>
+		<Header />
+		<main class="max-w-5xl mx-auto px-4 py-8 space-y-12">
+			<div class="text-center space-y-2">
+				<h1 class="text-4xl font-extrabold tracking-tight">DaisyUI Astro Components Showcase</h1>
+				<p class="text-base-content/80 text-lg">
+					Testing all 15 components ported from Drupal 11 <code class="badge badge-neutral">daisyui_sdc</code> into <code class="badge badge-primary">daisyui-astro</code>.
+				</p>
+			</div>
+
+			{/* 1. Theme Controllers Section */}
+			<section class="card bg-base-200 border border-base-300 p-6 space-y-4">
+				<h2 class="text-2xl font-bold border-b border-base-300 pb-2">1. Theme Controllers</h2>
+				<div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+					{/* ThemeController standard toggle, swap, and dropdown */}
+					<div class="space-y-2">
+						<h3 class="font-semibold text-sm opacity-70">ThemeController (Toggle, Swap & Dropdown)</h3>
+						<div class="flex flex-wrap items-center gap-3">
+							<ThemeController variant="toggle" theme_value="dark" />
+							<ThemeController variant="swap" theme_value="synthwave" />
+							<ThemeController variant="dropdown" dropdown_label="Choose Theme" />
+						</div>
+					</div>
+
+					{/* ThemeControllerToggle with labels and icons */}
+					<div class="space-y-2">
+						<h3 class="font-semibold text-sm opacity-70">ThemeControllerToggle (Text & Icons)</h3>
+						<div class="flex flex-col gap-2">
+							<ThemeControllerToggle variant="toggle-text" label_off="Light" label_on="Dark" theme_value="dark" />
+							<ThemeControllerToggle variant="toggle-icons" theme_value="synthwave" />
+						</div>
+					</div>
+
+					{/* ThemeControllerCircles 5 color circles */}
+					<div class="space-y-2">
+						<h3 class="font-semibold text-sm opacity-70">ThemeControllerCircles (5 Palette Circles)</h3>
+						<ThemeControllerCircles />
+					</div>
+				</div>
+			</section>
+
+			{/* 2. DaisyButton & DaisyBadge Section */}
+			<section class="card bg-base-200 border border-base-300 p-6 space-y-6">
+				<h2 class="text-2xl font-bold border-b border-base-300 pb-2">2. DaisyButton & DaisyBadge</h2>
+				
+				{/* Buttons */}
+				<div class="space-y-3">
+					<h3 class="font-semibold text-sm opacity-70">DaisyButton Variants, Colors & Shapes</h3>
+					<div class="flex flex-wrap gap-3 items-center">
+						<DaisyButton label="Primary Solid" style="primary" />
+						<DaisyButton label="Secondary Outline" style="secondary" variant="outline" />
+						<DaisyButton label="Accent Soft" style="accent" variant="soft" />
+						<DaisyButton label="Success Dash" style="success" variant="dash" />
+						<DaisyButton label="Warning Link" url="#divider-section" style="warning" size="sm" />
+						<DaisyButton label="Disabled" style="error" disabled={true} />
+						<DaisyButton label="Square" shape="square" style="neutral" size="sm" />
+					</div>
+				</div>
+
+				{/* Badges */}
+				<div class="space-y-3">
+					<h3 class="font-semibold text-sm opacity-70">DaisyBadge Variants & Sizing</h3>
+					<div class="flex flex-wrap gap-2 items-center">
+						<DaisyBadge label="Primary" style="primary" />
+						<DaisyBadge label="Secondary Outline" style="secondary" variant="outline" />
+						<DaisyBadge label="Accent Soft" style="accent" variant="soft" />
+						<DaisyBadge label="Warning Dash" style="warning" variant="dash" />
+						<DaisyBadge label="Info Small" style="info" size="sm" />
+						<DaisyBadge label="Large Muted" style="muted" size="lg" />
+						<DaisyBadge label="Badge Link" url="https://astro.build" open_in_new_tab={true} style="accent" />
+					</div>
+				</div>
+			</section>
+
+			{/* 3. DaisyDivider Section */}
+			<section id="divider-section" class="card bg-base-200 border border-base-300 p-6 space-y-4">
+				<h2 class="text-2xl font-bold border-b border-base-300 pb-2">3. DaisyDivider</h2>
+				<div class="space-y-2">
+					<p class="text-sm opacity-80">Default text divider:</p>
+					<DaisyDivider text="OR" color="primary" />
+					<div class="flex items-center justify-center gap-4 h-24">
+						<span>Left Column</span>
+						<DaisyDivider direction="horizontal" text="VS" color="accent" />
+						<span>Right Column</span>
+					</div>
+				</div>
+			</section>
+
+			{/* 4. DaisyList Section */}
+			<section class="card bg-base-200 border border-base-300 p-6 space-y-4">
+				<h2 class="text-2xl font-bold border-b border-base-300 pb-2">4. DaisyList</h2>
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+					<div class="space-y-2">
+						<h3 class="font-semibold text-sm opacity-70">Clean List (items prop)</h3>
+						<DaisyList
+							style="clean"
+							items={[
+								'Zero JavaScript client overhead by default',
+								'Automatic TypeScript interface validation from SDC schemas',
+								'Full compatibility with Tailwind v4 & DaisyUI v5',
+							]}
+						/>
+					</div>
+					<div class="space-y-2">
+						<h3 class="font-semibold text-sm opacity-70">Boxed List (Rich HTML)</h3>
+						<DaisyList
+							style="boxed"
+							icon_color="success"
+							text="<li>Enterprise performance monitoring</li><li>Decoupled Drupal 11 JSON:API integration</li><li>Single Directory Component synchronization</li>"
+						/>
+					</div>
+				</div>
+			</section>
+
+			{/* 5. DaisyCards Section */}
+			<section class="space-y-6">
+				<h2 class="text-2xl font-bold border-b border-base-300 pb-2">5. Cards Collection</h2>
+				<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+					{/* DaisyCardTeaser */}
+					<DaisyCardTeaser
+						heading_text="Decoupled Drupal with Astro"
+						category="Architecture"
+						text="Learn how to pair Drupal 11 as a headless CMS with Astro SSG for lightning-fast delivery."
+						date="Nov 18, 2026"
+						url="/about"
+						media={{ src: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=600&auto=format&fit=crop&q=80', alt: 'Astro galaxy' }}
+						style="border"
+					/>
+
+					{/* DaisyCardPricing */}
+					<DaisyCardPricing
+						heading_text="Pro Membership"
+						description="Complete toolkit for professional Drupal & Astro developers."
+						price="$29 / mo"
+						badge_text="Popular"
+						promote={true}
+						variant="default"
+					>
+						<DaisyButton label="Subscribe Now" style="primary" class="w-full" />
+					</DaisyCardPricing>
+
+					{/* DaisyCardWithSlots */}
+					<DaisyCardWithSlots
+						media={{ src: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80', alt: 'Hardware chip' }}
+						style="framed"
+						shadow="lg"
+					>
+						<h3 class="font-bold text-lg">Card With Custom Slots</h3>
+						<p class="text-sm opacity-80">This card demonstrates slotted architecture. You can insert any arbitrary children components into the body.</p>
+						<div slot="actions">
+							<DaisyButton label="Action Button" style="secondary" size="sm" />
+						</div>
+					</DaisyCardWithSlots>
+				</div>
+
+				{/* DaisyCardTestimonial */}
+				<div class="pt-4">
+					<DaisyCardTestimonial
+						rich_text="<p>Translating Drupal 11 Single Directory Components into Astro components gives our team total UI consistency across our decoupled stack.</p>"
+						cite_name="Irulan Princess"
+						cite_text="Chief Architect, House Corrino"
+						background="base-300"
+						quote_size="lg"
+						show_quote_marks={true}
+					/>
+				</div>
+			</section>
+
+			{/* 6. DaisyHero Collection */}
+			<section class="space-y-6">
+				<h2 class="text-2xl font-bold border-b border-base-300 pb-2">6. Heroes Collection</h2>
+
+				{/* DaisyHeroCentered */}
+				<DaisyHeroCentered
+					title="Deliver [Exceptional] Web Experiences"
+					title_highlight_color="primary"
+					text="<p>High velocity, zero boilerplate decoupled web architecture powering modern digital experiences.</p>"
+					cta_text="Explore Components"
+					cta_url="#divider-section"
+					min_height="small"
+					background_color="base-300"
+				/>
+
+				{/* DaisyHeroWithFigure */}
+				<DaisyHeroWithFigure
+					title="Two-Column Hero with Figure"
+					text="<p>Side-by-side media presentation with balanced typography and responsive call-to-action buttons.</p>"
+					media={{ src: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&auto=format&fit=crop&q=80', alt: 'Analytics dashboard' }}
+					media_position="left"
+					cta_text="Get Started"
+					cta_url="#"
+					cta2_text="Learn More"
+					cta2_url="#"
+					min_height="small"
+					background_color="base-200"
+				/>
+
+				{/* DaisyHeroWithFigureSlots */}
+				<DaisyHeroWithFigureSlots
+					media={{ src: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&auto=format&fit=crop&q=80', alt: 'Team collaboration' }}
+					media_position="right"
+					min_height="small"
+					background_color="base-300"
+				>
+					<div class="space-y-4">
+						<DaisyBadge label="Composable Layout" style="accent" />
+						<h2 class="text-3xl font-extrabold tracking-tight">Hero with Open Content Slots</h2>
+						<p class="text-base-content/80">
+							This hero accepts any custom slot content. You can drop badges, forms, customized headlines, or interactive widgets here.
+						</p>
+						<div class="flex gap-3">
+							<DaisyButton label="Try Now" style="primary" />
+							<DaisyButton label="Documentation" style="neutral" variant="outline" />
+						</div>
+					</div>
+				</DaisyHeroWithFigureSlots>
+			</section>
+
+			{/* 7. DaisyDrawer Section */}
+			<section class="card bg-base-200 border border-base-300 p-6 space-y-4">
+				<h2 class="text-2xl font-bold border-b border-base-300 pb-2">7. DaisyDrawer (Slide-over Drawer)</h2>
+				<p class="text-sm opacity-80">
+					Click the trigger button below (or hamburger icon) to open the slide-over drawer navigation panel:
+				</p>
+				<div class="border border-base-300 rounded-box p-4 bg-base-100 flex items-center justify-between">
+					<span class="font-medium">Site Navigation Bar Mockup</span>
+					<DaisyDrawer id="demo-showcase-drawer" title="Navigation Menu" button_classes="btn btn-primary btn-sm">
+						<ul slot="drawer_content" class="menu menu-vertical p-0 gap-1">
+							<li><a href="/" class="active">Home</a></li>
+							<li><a href="/about">About</a></li>
+							<li><a href="/blog">Blog</a></li>
+						</ul>
+						<div slot="actions">
+							<DaisyButton label="Logout / Switch User" style="neutral" size="sm" class="w-full" />
+						</div>
+					</DaisyDrawer>
+				</div>
+			</section>
+		</main>
+		<Footer />
+	</body>
+</html>

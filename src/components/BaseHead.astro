@@ -34,6 +34,18 @@ const { title, description, image = FallbackImage } = Astro.props;
 
 <Font cssVariable="--font-atkinson" preload />
 
+<!--
+  Load Google Fonts (Poppins & Lato) matching Drupal Irulan theme typography:
+  web/themes/custom/irulan/src/theme.css defines --font-sans as "Poppins", sans-serif.
+  Preconnecting to Google Font CDN ensures rapid rendering and prevents layout shifts.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+	href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+	rel="stylesheet"
+/>
+
 <!-- Canonical URL -->
 <link rel="canonical" href={canonicalURL} />
 

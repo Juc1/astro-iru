@@ -1,0 +1,155 @@
+---
+/**
+ * @file src/layouts/AnimationLayout.astro
+ * @description Decoupled layout template targeting Drupal 11 'animation' content type nodes (`node:animation`).
+ *
+ * Architecture & Mapping:
+ * - Direct decoupled port of Drupal's `page--animation.html.twig` and `node--animation.html.twig`.
+ * - In Drupal, `page--animation.html.twig` removes standard header/footer chrome (`<header></header> {{ page.content }} <footer></footer>`),
+ *   allowing the animation to take over the full viewport without visual interference.
+ * - In Astro, we achieve 1:1 parity by setting `Header isImmersive={true}`, which positions the site Logo
+ *   absolutely (`md:absolute md:top-5 md:left-0 md:ml-[5%] z-50`) floating over the canvas,
+ *   while the animation stage stretches full-width (`w-full min-h-screen`).
+ * - Supports Drupal's per-node DaisyUI theme selection via `field_daisyui_theme` (e.g. `data-theme="lemonade"`).
+ * - Displays technical documentation and author notes below the viewport fold if `bodyHtml` is provided.
+ *
+ * Design System Compliance:
+ * - Strictly utilizes DaisyUI v5 semantic tokens (`bg-base-100`, `bg-base-200`, `text-base-content`, `border-base-300`, `text-primary`).
+ * - No custom or hardcoded hex color codes in template markup.
+ *
+ * Source documentation:
+ * - md/drupal-to-astro-progress-tracker.md
+ */
+
+import BaseHead from '../components/BaseHead.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import type { AnimationItem } from '../lib/drupal';
+
+export interface Props {
+  /** Full normalized Drupal AnimationItem entity */
+  animation?: AnimationItem;
+  /** Fallback title */
+  title?: string;
+  /** Fallback description */
+  description?: string;
+  /** Theme override from Drupal field_daisyui_theme (e.g., 'lemonade') */
+  theme?: string;
+  /** Category metadata from Drupal field_tax */
+  category?: { id: string; name: string };
+  /** Rich text body markup from Drupal node */
+  bodyHtml?: string;
+  /** Publication date */
+  formattedDate?: string;
+}
+
+// Extract props with fallback priority
+const {
+  animation,
+  title = animation?.title ?? 'Animation Details',
+  description = animation?.bodyHtml
+    ? animation.bodyHtml.replace(/<[^>]*>/g, '').slice(0, 160).trim()
+    : 'Interactive SVG vector and GSAP motion graphic from Irulan Media.',
+  theme = animation?.theme || 'irulan',
+  category = animation?.category,
+  bodyHtml = animation?.bodyHtml ?? '',
+  formattedDate = animation?.formattedDate,
+} = Astro.props;
+
+const pageTitle = `${title} | Animations | Irulan Media`;
+---
+
+<!doctype html>
+<html lang="en" data-theme={theme}>
+  <head>
+    <BaseHead title={pageTitle} description={description} />
+    <!-- Fonts preconnect to ensure rapid rendering of animation letterforms -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&family=Montserrat:wght@800&family=Archivo+Black&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+
+  <body class="bg-base-100 text-base-content min-h-screen w-full relative overflow-x-hidden m-0 p-0 flex flex-col justify-between">
+    {/*
+      Immersive Site Header:
+      - Sets isImmersive={true} which applies absolute positioning to the Logo:
+        `md:absolute md:top-5 md:left-0 md:ml-[5%] w-4/5 md:!w-1/6 z-50`
+      - Floats the Logo and Menu drawer directly over the top of the full-width animation stage.
+      - Mirrors Drupal irulan theme's `page--animation.html.twig` where standard header flow is stripped.
+    */}
+    <Header isImmersive={true} showThemeController={true} />
+
+    {/*
+      Full-Width & Full-Height Animation Stage Canvas:
+      - Takes 100% width and full min-h-screen viewport height.
+      - Centers the vector SVG / GSAP animation without any boxed container constraints.
+    */}
+    <main class="w-full min-h-screen relative flex items-center justify-center overflow-hidden p-0 m-0">
+      <div class="w-full h-full flex items-center justify-center">
+        <slot />
+      </div>
+    </main>
+
+    {/*
+      Technical Notes & Documentation Section:
+      - Positioned below the full-viewport animation canvas so it does not obstruct the visual artwork.
+      - Renders only when bodyHtml is present (e.g., node notes, media query specifications).
+    */}
+    {bodyHtml && (
+      <section class="w-full border-t border-base-300 bg-base-100">
+        <div class="max-w-4xl mx-auto px-6 py-12 md:py-16">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b border-base-300 pb-4">
+            <div>
+              <span class="text-xs uppercase tracking-wider font-semibold text-base-content/60 block mb-1">
+                Technical Specifications
+              </span>
+              <h2 class="text-2xl md:text-3xl font-bold text-base-content">
+                {title}
+              </h2>
+            </div>
+            <div class="flex items-center gap-2">
+              {category && (
+                <span class="badge badge-primary font-medium tracking-wide">
+                  {category.name}
+                </span>
+              )}
+              {theme && theme !== 'irulan' && (
+                <span class="badge badge-outline badge-secondary text-xs uppercase font-mono">
+                  Theme: {theme}
+                </span>
+              )}
+              {formattedDate && (
+                <time class="text-xs text-base-content/60 font-mono">
+                  {formattedDate}
+                </time>
+              )}
+            </div>
+          </div>
+
+          <div
+            class="prose max-w-none text-base-content prose-headings:text-base-content prose-headings:font-bold prose-p:text-base-content/90 prose-p:leading-relaxed prose-a:text-primary prose-a:underline hover:prose-a:opacity-80 prose-strong:text-base-content prose-code:bg-base-200 prose-code:text-base-content prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-pre:bg-base-300 prose-pre:text-base-content prose-img:rounded-xl"
+            set:html={bodyHtml}
+          />
+
+          <div class="mt-8 pt-6 border-t border-base-300/60 flex items-center justify-between">
+            <a href="/animations" class="btn btn-outline btn-primary btn-sm gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              Back to all animations
+            </a>
+            <a href="#" class="btn btn-ghost btn-sm text-base-content/70 hover:text-base-content">
+              Back to top &uarr;
+            </a>
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* Standardized Decoupled Site Footer */}
+    <Footer />
+  </body>
+</html>

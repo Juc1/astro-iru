@@ -1,0 +1,166 @@
+---
+/**
+ * @file src/pages/animations/[...slug].astro
+ * @description Dynamic route for Drupal Animation nodes (`node:animation`).
+ *
+ * Architecture & Mapping:
+ * - Uses getStaticPaths() to query Drupal 11's JSON:API `/jsonapi/node/animation` at build time.
+ * - In Drupal, `node:animation` renders an SDC directly in its node template (e.g., `node--42.html.twig`
+ *   renders `irulan:summer`, `node--53.html.twig` renders `irulan:bobsburgers`, `node--54.html.twig` renders
+ *   `irulan:california`, `node--55.html.twig` renders `irulan:vercel`, `node--92.html.twig` renders
+ *   `irulan:fruit-girl-unified`).
+ * - In Astro, each animation SDC has been converted into a dedicated, high-performance Astro component.
+ * - This dynamic route matches each animation slug to its corresponding component and wraps it
+ *   inside `AnimationLayout.astro` for unified design system compliance, SEO BaseHead, dynamic theme support,
+ *   and rich body documentation.
+ *
+ * Source documentation:
+ * - md/drupal-to-astro-progress-tracker.md
+ */
+
+import AnimationLayout from '../../layouts/AnimationLayout.astro';
+import { getAnimations, type AnimationItem } from '../../lib/drupal';
+
+// Import ported animation components
+import Summer from '../../components/animations/Summer.astro';
+import BobsBurgers from '../../components/animations/BobsBurgers.astro';
+import California from '../../components/animations/California.astro';
+import Vercel from '../../components/animations/Vercel.astro';
+import Balloons from '../../components/animations/Balloons.astro';
+import Qatar from '../../components/animations/Qatar.astro';
+import Nyc from '../../components/animations/Nyc.astro';
+import FruitGirlUnified from '../../components/FruitGirlUnified.astro';
+
+/**
+ * Builds static routes for all animations.
+ */
+export async function getStaticPaths() {
+  /**
+   * Known baseline animations ported directly from Drupal SDC components.
+   * Guarantees build paths exist even if certain Drupal nodes are unpublished or unaliased.
+   */
+  const KNOWN_ANIMATIONS: Record<string, Partial<AnimationItem>> = {
+    summer: {
+      title: 'Summer Vibes',
+      slug: 'summer',
+      theme: 'irulan',
+      bodyHtml: '<p>Interactive typography mask with fluid GSAP ocean tidal motion.</p>',
+    },
+    bobsburgers: {
+      title: "Bob's Burgers",
+      slug: 'bobsburgers',
+      theme: 'irulan',
+      bodyHtml: '<p>Vector illustration featuring animated eye-tracking pupils and blinking routine.</p>',
+    },
+    california: {
+      title: 'California',
+      slug: 'california',
+      theme: 'lemonade',
+      bodyHtml: '<p>Cursive calligraphy and swoosh stroke-drawing animation reacting to DaisyUI theme tokens.</p>',
+    },
+    vercel: {
+      title: 'Vercel',
+      slug: 'vercel',
+      theme: 'irulan',
+      bodyHtml: '<p>Vercel triangular brand triad (Develop, Preview, Ship) cycling gradient opacities.</p>',
+    },
+    balloons: {
+      title: 'Balloons',
+      slug: 'balloons',
+      theme: 'irulan',
+      bodyHtml: '<p>Floating hot air balloons, rotating sun, and drifting clouds with dynamic hue shifting.</p>',
+    },
+    qatar: {
+      title: 'Qatar 2022',
+      slug: 'qatar',
+      theme: 'dark',
+      bodyHtml: '<p>Typographic expansion animation masked across vibrant rainbow chromatic spectrums.</p>',
+    },
+    nyc: {
+      title: 'New York City',
+      slug: 'nyc',
+      theme: 'irulan',
+      bodyHtml: '<p>New York cityscape banner with vertical scrolling flag motion graphic.</p>',
+    },
+    'fruit-girl-multi-color': {
+      title: 'Fruit Girl Multi Color',
+      slug: 'fruit-girl-multi-color',
+      theme: 'irulan',
+      bodyHtml: '<p>Decoupled hero illustration with GSAP text typewriter effect and color matrix filters.</p>',
+    },
+  };
+
+  // 1. Fetch live animation nodes from Drupal JSON:API backend
+  const liveAnimations = await getAnimations();
+
+  // 2. Index by slug to avoid duplicate static paths
+  const pathMap = new Map<string, AnimationItem>();
+
+  // Add live nodes from Drupal
+  for (const item of liveAnimations) {
+    if (item.slug) {
+      pathMap.set(item.slug, item);
+    }
+  }
+
+  // Ensure baseline ported SDCs have paths even if not published in Drupal
+  for (const [slug, baseline] of Object.entries(KNOWN_ANIMATIONS)) {
+    if (!pathMap.has(slug)) {
+      pathMap.set(slug, {
+        id: slug,
+        nid: 0,
+        title: baseline.title || slug,
+        slug: slug,
+        bodyHtml: baseline.bodyHtml || '',
+        theme: baseline.theme || 'irulan',
+        created: new Date().toISOString(),
+        formattedDate: new Date().toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        }),
+      });
+    }
+  }
+
+  return Array.from(pathMap.values()).map((item) => ({
+    params: { slug: item.slug },
+    props: item,
+  }));
+}
+
+type Props = AnimationItem;
+
+const post = Astro.props;
+const currentSlug = Astro.params.slug;
+---
+
+<!-- Render inside standard AnimationLayout wrapper -->
+<AnimationLayout animation={post}>
+  {
+    /* Select and render the dedicated animation component based on route slug */
+    currentSlug === 'summer' ? (
+      <Summer />
+    ) : currentSlug === 'bobsburgers' ? (
+      <BobsBurgers />
+    ) : currentSlug === 'california' ? (
+      <California />
+    ) : currentSlug === 'vercel' ? (
+      <Vercel />
+    ) : currentSlug === 'balloons' ? (
+      <Balloons />
+    ) : currentSlug === 'qatar' ? (
+      <Qatar />
+    ) : currentSlug === 'nyc' ? (
+      <Nyc />
+    ) : currentSlug === 'fruit-girl-multi-color' || currentSlug === 'fruitgirl' ? (
+      <FruitGirlUnified />
+    ) : (
+      <div class="text-center py-12 px-6">
+        {/* Fallback container for other animation nodes with standard markup */}
+        <h3 class="text-2xl font-bold mb-2 text-base-content">{post.title}</h3>
+        <p class="text-base-content/70">Custom animation asset ported from Drupal SDC.</p>
+      </div>
+    )
+  }
+</AnimationLayout>

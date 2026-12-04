@@ -1,0 +1,182 @@
+---
+/**
+ * @file src/components/animations/Qatar.astro
+ * @description Decoupled Astro port of Drupal SDC `irulan:qatar`.
+ *
+ * Visual & Animation Architecture:
+ * - Stacked typographic text effect ('QATAR 2022') masked over animated chromatic rainbow stripes.
+ * - GSAP timeline expands text copies outwards from central Y coordinate, pans the rainbow color bands, and collapses back.
+ * - Viewport media queries adjust viewBox perspective between mobile portrait and desktop landscape.
+ *
+ * Source: drupal/web/themes/custom/irulan/components/animations/qatar/
+ */
+
+export interface Props {
+  /** Optional custom CSS classes for the outer container */
+  class?: string;
+}
+
+const { class: className = "w-full flex items-center justify-center py-6" } = Astro.props;
+---
+
+<div class={`qatar-animation-wrapper ${className}`}>
+  <!-- Archivo Black font dependency for letterforms -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap" rel="stylesheet" />
+
+  <div id="qatar-wrapper" class="w-full max-w-2xl mx-auto rounded-2xl overflow-hidden p-6 md:p-10" style="background:#281D30;">
+    <svg id="qatar" class="w-full h-auto block mx-auto select-none" viewBox="250 900 400 900">
+      <defs>
+        <mask id="qatarfontmask">
+          <g id="qatar-mask">
+            <g id="qatar-a-mask">
+              <text class="qatara" x="310px" y="1359.4px">QATAR 2022</text>
+              <text class="qatara" x="310px" y="1309.4px">QATAR 2022</text>
+              <text class="qatara" x="310px" y="1259.4px">QATAR 2022</text>
+              <text class="qatara" x="310px" y="1209.4px">QATAR 2022</text>
+              <text class="qatara" x="310px" y="1159.4px" style="font-family:'Archivo Black', sans-serif;font-size:42px;fill:#fff;stroke:#fff;stroke-width:1px;">QATAR 2022</text>
+              <text class="qatara" x="310px" y="1109.4px">QATAR 2022</text>
+              <text class="qatara" x="310px" y="1059.4px">QATAR 2022</text>
+              <text class="qatara" x="310px" y="1009.4px">QATAR 2022</text>
+              <text class="qatara" x="310px" y="959.4px">QATAR 2022</text>
+            </g>
+          </g>
+        </mask>
+      </defs>
+
+      <g id="qatar-a">
+        <text id="qatar-9" class="qatar qatar-copy" x="310px" y="1360px">QATAR 2022</text>
+        <text id="qatar-8" class="qatar qatar-copy" x="310px" y="1310px">QATAR 2022</text>
+        <text id="qatar-7" class="qatar qatar-copy" x="310px" y="1260px">QATAR 2022</text>
+        <text id="qatar-6" class="qatar qatar-copy" x="310px" y="1210px">QATAR 2022</text>
+        <text id="qatar-5" class="qatar qatar-original" x="310px" y="1160px">QATAR 2022</text>
+        <text id="qatar-4" class="qatar qatar-copy" x="310px" y="1110px">QATAR 2022</text>
+        <text id="qatar-3" class="qatar qatar-copy" x="310px" y="1060px">QATAR 2022</text>
+        <text id="qatar-2" class="qatar qatar-copy" x="310px" y="1010px">QATAR 2022</text>
+        <text id="qatar-1" class="qatar qatar-copy" x="310px" y="960px">QATAR 2022</text>
+      </g>
+
+      <g mask="url(#qatarfontmask)" id="myrainbows">
+        <g id="myrainy">
+          <rect x="225" y="0" width="450" height="15" style="fill:#e22016;"/>
+          <rect x="225" y="15" width="450" height="15" style="fill:#f28917;"/>
+          <rect x="225" y="30" width="450" height="15" style="fill:#efe524;"/>
+          <rect x="225" y="45" width="450" height="15" style="fill:#78b82a;"/>
+          <rect x="225" y="60" width="450" height="15" style="fill:#0d6ffc;"/>
+          <rect x="225" y="75" width="450" height="15" style="fill:#7307c2;"/>
+          <rect x="225" y="90" width="450" height="15" style="fill:#b45ef7;"/>
+          <rect x="225" y="105" width="450" height="15" style="fill:#e22016;"/>
+          <rect x="225" y="120" width="450" height="15" style="fill:#f28917;"/>
+          <rect x="225" y="135" width="450" height="15" style="fill:#efe524;"/>
+          <rect x="225" y="150" width="450" height="15" style="fill:#78b82a;"/>
+          <rect x="225" y="165" width="450" height="15" style="fill:#0d6ffc;"/>
+          <rect x="225" y="180" width="450" height="15" style="fill:#7307c2;"/>
+          <rect x="225" y="195" width="450" height="15" style="fill:#b45ef7;"/>
+          <rect x="225" y="210" width="450" height="15" style="fill:#e22016;"/>
+          <rect x="225" y="225" width="450" height="15" style="fill:#f28917;"/>
+          <rect x="225" y="240" width="450" height="15" style="fill:#efe524;"/>
+          <rect x="225" y="255" width="450" height="15" style="fill:#78b82a;"/>
+          <rect x="225" y="270" width="450" height="15" style="fill:#0d6ffc;"/>
+          <rect x="225" y="285" width="450" height="15" style="fill:#7307c2;"/>
+          <rect x="225" y="300" width="450" height="15" style="fill:#b45ef7;"/>
+          <rect x="225" y="315" width="450" height="15" style="fill:#e22016;"/>
+          <rect x="225" y="330" width="450" height="15" style="fill:#f28917;"/>
+          <rect x="225" y="345" width="450" height="15" style="fill:#efe524;"/>
+          <rect x="225" y="360" width="450" height="15" style="fill:#78b82a;"/>
+          <rect x="225" y="375" width="450" height="15" style="fill:#0d6ffc;"/>
+          <rect x="225" y="390" width="450" height="15" style="fill:#7307c2;"/>
+          <rect x="225" y="405" width="450" height="15" style="fill:#b45ef7;"/>
+          <rect x="225" y="420" width="450" height="15" style="fill:#e22016;"/>
+          <rect x="225" y="435" width="450" height="15" style="fill:#f28917;"/>
+          <rect x="225" y="450" width="450" height="15" style="fill:#efe524;"/>
+          <rect x="225" y="465" width="450" height="15" style="fill:#78b82a;"/>
+          <rect x="225" y="480" width="450" height="15" style="fill:#0d6ffc;"/>
+          <rect x="225" y="495" width="450" height="15" style="fill:#7307c2;"/>
+          <rect x="225" y="510" width="450" height="15" style="fill:#b45ef7;"/>
+          <rect x="225" y="525" width="450" height="15" style="fill:#e22016;"/>
+          <rect x="225" y="540" width="450" height="15" style="fill:#f28917;"/>
+          <rect x="225" y="555" width="450" height="15" style="fill:#efe524;"/>
+          <rect x="225" y="570" width="450" height="15" style="fill:#78b82a;"/>
+          <rect x="225" y="585" width="450" height="15" style="fill:#0d6ffc;"/>
+          <rect x="225" y="600" width="450" height="15" style="fill:#7307c2;"/>
+          <rect x="225" y="615" width="450" height="15" style="fill:#b45ef7;"/>
+          <rect x="225" y="630" width="450" height="15" style="fill:#e22016;"/>
+          <rect x="225" y="645" width="450" height="15" style="fill:#f28917;"/>
+          <rect x="225" y="660" width="450" height="15" style="fill:#efe524;"/>
+          <rect x="225" y="675" width="450" height="15" style="fill:#78b82a;"/>
+          <rect x="225" y="690" width="450" height="15" style="fill:#0d6ffc;"/>
+          <rect x="225" y="705" width="450" height="15" style="fill:#7307c2;"/>
+          <rect x="225" y="720" width="450" height="15" style="fill:#b45ef7;"/>
+          <rect x="225" y="735" width="450" height="15" style="fill:#e22016;"/>
+          <rect x="225" y="750" width="450" height="15" style="fill:#f28917;"/>
+          <rect x="225" y="765" width="450" height="15" style="fill:#efe524;"/>
+          <rect x="225" y="780" width="450" height="15" style="fill:#78b82a;"/>
+          <rect x="225" y="795" width="450" height="15" style="fill:#0d6ffc;"/>
+          <rect x="225" y="810" width="450" height="15" style="fill:#7307c2;"/>
+          <rect x="225" y="825" width="450" height="15" style="fill:#b45ef7;"/>
+          <rect x="225" y="840" width="450" height="15" style="fill:#e22016;"/>
+          <rect x="225" y="855" width="450" height="15" style="fill:#f28917;"/>
+          <rect x="225" y="870" width="450" height="15" style="fill:#efe524;"/>
+          <rect x="225" y="885" width="450" height="15" style="fill:#78b82a;"/>
+          <rect x="225" y="900" width="450" height="15" style="fill:#0d6ffc;"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+</div>
+
+<style>
+  .qatara {
+    font-family: 'Archivo Black', sans-serif;
+    font-size: 42px;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1px;
+  }
+  .qatar {
+    font-size: 42px;
+    stroke: white;
+    stroke-width: 1px;
+    font-family: 'Archivo Black', sans-serif;
+  }
+  .qatar-copy {
+    fill: none;
+  }
+  .qatar-original {
+    fill: #871436;
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+
+  function initQatarAnimation() {
+    const qatars = document.querySelectorAll('.qatar-copy');
+    const svg = document.querySelector<SVGSVGElement>('svg#qatar');
+    if (!svg || qatars.length === 0) return;
+
+    const mediaQuery = window.matchMedia('(min-width: 480px)');
+    function handleViewport(e: MediaQueryList | MediaQueryListEvent) {
+      if (e.matches) {
+        gsap.set(svg, { attr: { viewBox: '0 920 900 450' } });
+      } else {
+        gsap.set(svg, { attr: { viewBox: '250 900 400 900' } });
+      }
+    }
+    handleViewport(mediaQuery);
+    mediaQuery.addEventListener('change', handleViewport);
+
+    const tlqatar = gsap.timeline({ repeat: -1, repeatDelay: 1 });
+    // Expand outwards from middle Y
+    tlqatar.from(qatars, { attr: { y: '1160' }, duration: 3, ease: 'none' })
+      .to('#myrainy', { y: 1400, duration: 8, ease: 'linear' })
+      .to(qatars, { attr: { y: '1160' }, duration: 3, ease: 'none' });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initQatarAnimation);
+  } else {
+    initQatarAnimation();
+  }
+</script>

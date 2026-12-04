@@ -1,0 +1,421 @@
+---
+/**
+ * @file src/components/DrupalWebformContact.astro
+ * @description Decoupled Drupal 11 Contact Webform Component for Astro.
+ *
+ * Architecture & Integration:
+ * - Directly integrates with Drupal 11's core Webform module and `webform_rest` REST API.
+ * - Targets the `contact` webform entity configured in Drupal (elements: name, email, subject, message).
+ * - Matches the styling classes defined in Drupal's active Irulan theme:
+ *   web/themes/custom/irulan/src/main.css (.webform-submission-form, .webform-confirmation__message).
+ * - Employs DaisyUI v5 semantic tokens (`bg-base-200`, `text-base-content`, `border-base-300`, `btn-primary`).
+ *
+ * Client-Side Workflow:
+ * 1. Client intercepts standard submit event to prevent full-page browser refresh.
+ * 2. Validates honeypot field to block automated spambots without disturbing real users.
+ * 3. Fetches a Drupal CSRF token from `${DRUPAL_BASE_URL}/session/token`.
+ * 4. Dispatches an authenticated POST request to `${DRUPAL_BASE_URL}/webform_rest/submit?_format=json`.
+ * 5. Handles success by revealing a DaisyUI alert and resetting inputs; displays actionable error if failed.
+ *
+ * Security & Compliance:
+ * - Sanitizes user input and uses built-in browser form validation.
+ * - Honeypot anti-spam field included with aria-hidden and off-screen positioning.
+ * - Cross-Origin Resource Sharing (CORS) supported via Drupal `services.yml`.
+ */
+
+import { DRUPAL_BASE_URL } from '../lib/drupal';
+
+export interface Props {
+  /**
+   * Optional custom title displayed above the form.
+   */
+  title?: string;
+  /**
+   * Optional introductory text paragraph.
+   */
+  description?: string;
+  /**
+   * Additional CSS utility classes applied to the outer container.
+   */
+  className?: string;
+}
+
+const {
+  title = 'Send us a message',
+  description = 'Have a question, inquiry, or project proposal? Fill out the form below and we will get back to you shortly.',
+  className = '',
+} = Astro.props;
+---
+
+<div class={`drupal-webform-container w-full max-w-3xl mx-auto ${className}`}>
+  <!-- Form Card Container using DaisyUI semantic surfaces -->
+  <div class="bg-base-200/50 border border-base-300 rounded-2xl p-6 sm:p-10 shadow-sm backdrop-blur-xs">
+    {title && (
+      <h2 class="text-3xl md:text-4xl font-bold tracking-tight text-base-content mb-3">
+        {title}
+      </h2>
+    )}
+    {description && (
+      <p class="text-base text-base-content/70 mb-8 leading-relaxed">
+        {description}
+      </p>
+    )}
+
+    <!--
+      Success Message Alert:
+      Initially hidden; shown via JavaScript when Drupal returns a successful submission ID (sid).
+      Adopts the Irulan theme class `.webform-confirmation__message` and DaisyUI `.alert-success`.
+    -->
+    <div
+      id="webform-success-alert"
+      class="webform-confirmation__message alert alert-success hidden mb-8 rounded-xl p-4 shadow-sm"
+      role="alert"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        class="h-6 w-6 shrink-0 stroke-current"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+        />
+      </svg>
+      <div>
+        <h3 class="font-bold text-lg">Message sent successfully!</h3>
+        <p class="text-sm opacity-90">Thank you for reaching out. We have received your message and will respond soon.</p>
+      </div>
+    </div>
+
+    <!--
+      Error Message Alert:
+      Initially hidden; displayed if network or Drupal validation fails.
+    -->
+    <div
+      id="webform-error-alert"
+      class="alert alert-error hidden mb-8 rounded-xl p-4 shadow-sm"
+      role="alert"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        class="h-6 w-6 shrink-0 stroke-current"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+        />
+      </svg>
+      <div>
+        <h3 class="font-bold text-lg">Unable to send message</h3>
+        <p id="webform-error-text" class="text-sm opacity-90">
+          An unexpected error occurred. Please check your connection or try again later.
+        </p>
+      </div>
+    </div>
+
+    <!--
+      Native HTML Form:
+      Mirrors Drupal's `webform-submission-contact-form` with matching element IDs and attributes.
+      Uses dataset attributes so client JavaScript can dynamically access Drupal REST configuration.
+    -->
+    <form
+      id="contact-webform"
+      class="webform-submission-form flex flex-col gap-6"
+      data-drupal-base-url={DRUPAL_BASE_URL}
+      data-webform-id="contact"
+      novalidate
+    >
+      <!-- Anti-Spam Honeypot Field (Invisible to human users, traps automated bots) -->
+      <div class="hidden" aria-hidden="true">
+        <label for="contact-website-field">Leave this field empty</label>
+        <input
+          type="text"
+          id="contact-website-field"
+          name="website_hp"
+          tabindex="-1"
+          autocomplete="off"
+        />
+      </div>
+
+      <!-- Grid for Name and Email -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Field 1: Your Name -->
+        <div class="form-item flex flex-col gap-2">
+          <label for="contact-name" class="text-sm font-semibold text-base-content">
+            Your Name <span class="text-error" aria-hidden="true">*</span>
+          </label>
+          <input
+            type="text"
+            id="contact-name"
+            name="name"
+            required
+            placeholder="e.g. Jane Doe"
+            class="input input-bordered w-full bg-base-100 border-base-300 focus:border-primary focus:outline-none rounded-lg text-base"
+          />
+          <span class="field-error-message text-xs text-error hidden" id="name-error">
+            Please enter your name.
+          </span>
+        </div>
+
+        <!-- Field 2: Your Email -->
+        <div class="form-item flex flex-col gap-2">
+          <label for="contact-email" class="text-sm font-semibold text-base-content">
+            Your Email <span class="text-error" aria-hidden="true">*</span>
+          </label>
+          <input
+            type="email"
+            id="contact-email"
+            name="email"
+            required
+            placeholder="jane@example.com"
+            class="input input-bordered w-full bg-base-100 border-base-300 focus:border-primary focus:outline-none rounded-lg text-base"
+          />
+          <span class="field-error-message text-xs text-error hidden" id="email-error">
+            Please enter a valid email address.
+          </span>
+        </div>
+      </div>
+
+      <!-- Field 3: Subject -->
+      <div class="form-item flex flex-col gap-2">
+        <label for="contact-subject" class="text-sm font-semibold text-base-content">
+          Subject <span class="text-error" aria-hidden="true">*</span>
+        </label>
+        <input
+          type="text"
+          id="contact-subject"
+          name="subject"
+          required
+          placeholder="How can we help you?"
+          class="input input-bordered w-full bg-base-100 border-base-300 focus:border-primary focus:outline-none rounded-lg text-base"
+        />
+        <span class="field-error-message text-xs text-error hidden" id="subject-error">
+          Please enter a subject.
+        </span>
+      </div>
+
+      <!-- Field 4: Message -->
+      <div class="form-item flex flex-col gap-2">
+        <label for="contact-message" class="text-sm font-semibold text-base-content">
+          Message <span class="text-error" aria-hidden="true">*</span>
+        </label>
+        <textarea
+          id="contact-message"
+          name="message"
+          rows="5"
+          required
+          placeholder="Write your message here..."
+          class="textarea textarea-bordered w-full bg-base-100 border-base-300 focus:border-primary focus:outline-none rounded-lg text-base leading-relaxed"
+        ></textarea>
+        <span class="field-error-message text-xs text-error hidden" id="message-error">
+          Please write your message.
+        </span>
+      </div>
+
+      <!-- Submit Action Button -->
+      <div class="form-actions mt-2 flex items-center justify-start">
+        <button
+          type="submit"
+          id="contact-submit-btn"
+          class="btn btn-primary px-8 py-3 rounded-lg text-base font-semibold shadow-sm hover:shadow-md transition-all flex items-center gap-2"
+        >
+          <span id="submit-btn-spinner" class="loading loading-spinner loading-sm hidden"></span>
+          <span id="submit-btn-text">Send message</span>
+          <svg
+            id="submit-btn-icon"
+            xmlns="http://www.w3.org/2000/svg"
+            class="h-5 w-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M14 5l7 7m0 0l-7 7m7-7H3"
+            />
+          </svg>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  /**
+   * Client-side Webform Controller:
+   * Handles validation, CSRF token retrieval, and REST POST submission to Drupal.
+   */
+  function initContactWebform() {
+    const form = document.getElementById('contact-webform') as HTMLFormElement | null;
+    if (!form) return;
+
+    const submitBtn = document.getElementById('contact-submit-btn') as HTMLButtonElement | null;
+    const btnSpinner = document.getElementById('submit-btn-spinner');
+    const btnText = document.getElementById('submit-btn-text');
+    const btnIcon = document.getElementById('submit-btn-icon');
+    const successAlert = document.getElementById('webform-success-alert');
+    const errorAlert = document.getElementById('webform-error-alert');
+    const errorText = document.getElementById('webform-error-text');
+
+    const drupalBaseUrl = form.dataset.drupalBaseUrl || 'https://irulan.ddev.site';
+    const webformId = form.dataset.webformId || 'contact';
+
+    // Helper: Reset all validation error messages
+    function clearValidationErrors() {
+      form?.querySelectorAll('.field-error-message').forEach((el) => {
+        el.classList.add('hidden');
+      });
+      form?.querySelectorAll('.input, .textarea').forEach((el) => {
+        el.classList.remove('border-error');
+      });
+    }
+
+    // Helper: Set loading button state during submission
+    function setLoadingState(isLoading: boolean) {
+      if (!submitBtn) return;
+      submitBtn.disabled = isLoading;
+      if (isLoading) {
+        btnSpinner?.classList.remove('hidden');
+        btnIcon?.classList.add('hidden');
+        if (btnText) btnText.textContent = 'Sending...';
+      } else {
+        btnSpinner?.classList.add('hidden');
+        btnIcon?.classList.remove('hidden');
+        if (btnText) btnText.textContent = 'Send message';
+      }
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearValidationErrors();
+      successAlert?.classList.add('hidden');
+      errorAlert?.classList.add('hidden');
+
+      // 1. Check Anti-Spam Honeypot Field
+      const honeypot = (form.elements.namedItem('website_hp') as HTMLInputElement)?.value;
+      if (honeypot) {
+        // Silently pretend to succeed to fool automated spambots
+        successAlert?.classList.remove('hidden');
+        form.reset();
+        return;
+      }
+
+      // 2. Validate Required Fields
+      const nameInput = form.elements.namedItem('name') as HTMLInputElement;
+      const emailInput = form.elements.namedItem('email') as HTMLInputElement;
+      const subjectInput = form.elements.namedItem('subject') as HTMLInputElement;
+      const messageInput = form.elements.namedItem('message') as HTMLTextAreaElement;
+
+      let hasError = false;
+
+      if (!nameInput.value.trim()) {
+        document.getElementById('name-error')?.classList.remove('hidden');
+        nameInput.classList.add('border-error');
+        hasError = true;
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailInput.value.trim() || !emailRegex.test(emailInput.value.trim())) {
+        document.getElementById('email-error')?.classList.remove('hidden');
+        emailInput.classList.add('border-error');
+        hasError = true;
+      }
+
+      if (!subjectInput.value.trim()) {
+        document.getElementById('subject-error')?.classList.remove('hidden');
+        subjectInput.classList.add('border-error');
+        hasError = true;
+      }
+
+      if (!messageInput.value.trim()) {
+        document.getElementById('message-error')?.classList.remove('hidden');
+        messageInput.classList.add('border-error');
+        hasError = true;
+      }
+
+      if (hasError) {
+        return;
+      }
+
+      // 3. Initiate Submission to Drupal REST API
+      setLoadingState(true);
+
+      try {
+        // Step A: Fetch fresh CSRF session token from Drupal
+        const tokenResponse = await fetch(`${drupalBaseUrl}/session/token`, {
+          method: 'GET',
+          headers: {
+            'Accept': 'text/plain',
+          },
+        });
+
+        if (!tokenResponse.ok) {
+          throw new Error(`Failed to obtain security session token from Drupal (HTTP ${tokenResponse.status})`);
+        }
+
+        const csrfToken = await tokenResponse.text();
+
+        // Step B: Submit webform payload to Drupal webform_rest endpoint
+        const payload = {
+          webform_id: webformId,
+          name: nameInput.value.trim(),
+          email: emailInput.value.trim(),
+          subject: subjectInput.value.trim(),
+          message: messageInput.value.trim(),
+        };
+
+        const submitResponse = await fetch(`${drupalBaseUrl}/webform_rest/submit?_format=json`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken,
+          },
+          body: JSON.stringify(payload),
+        });
+
+        const result = await submitResponse.json();
+
+        if (submitResponse.ok && result.sid) {
+          // Success: Show confirmation message and clear form inputs
+          successAlert?.classList.remove('hidden');
+          form.reset();
+          successAlert?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+          // Drupal returned a validation or entity error message
+          const errorMessage =
+            result.message ||
+            result.error ||
+            'Drupal was unable to process your submission. Please check your inputs.';
+          throw new Error(errorMessage);
+        }
+      } catch (err: any) {
+        console.error('[Webform Error] Submission failed:', err);
+        if (errorText) {
+          errorText.textContent =
+            err.message || 'An unexpected error occurred while communicating with Drupal. Please try again.';
+        }
+        errorAlert?.classList.remove('hidden');
+        errorAlert?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } finally {
+        setLoadingState(false);
+      }
+    });
+  }
+
+  // Initialize on initial DOM content load and on Astro view transitions
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initContactWebform);
+  } else {
+    initContactWebform();
+  }
+  document.addEventListener('astro:page-load', initContactWebform);
+</script>

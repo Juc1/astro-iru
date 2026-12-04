@@ -1,0 +1,124 @@
+---
+/**
+ * @file src/pages/services/index.astro
+ * @description Decoupled Drupal -> Astro Services Page.
+ *
+ * Recreates the Drupal `/services` page:
+ * - In Drupal, `/services` is a Canvas page (`canvas_page: 2`) composed of a sequence
+ *   of DaisyUI hero components (`daisyui_sdc:daisy-hero-with-figure-slots`) separated
+ *   by dividers (`daisyui_sdc:daisy-divider`).
+ * - Inside each hero's content slot, Drupal embeds a `juc_sdc:group` containing
+ *   a `juc_sdc:heading` and `juc_sdc:text`.
+ * - The hero components alternate media alignment (left vs. right), hero background
+ *   color tokens (`primary` vs. `base-200`), and localized theme overrides (`data-theme="dark"`).
+ * - In Astro, this page dynamically queries the Canvas page from Drupal Core JSON:API via
+ *   `getServicesSections()` (with pre-compiled static fallback data for zero-failure builds)
+ *   and renders them using the ported `DaisyHeroWithFigureSlots` and `DaisyDivider` SDC equivalents.
+ *
+ * Source documentation: md/astro-homepage-implementation.md
+ */
+import BaseHead from '../../components/BaseHead.astro';
+// Unified decoupled Header component: handles Logo, ThemeControllerCircles, and Linkset menu drawer
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import { DaisyHeroWithFigureSlots, DaisyDivider } from 'daisyui-astro';
+// Ported layout and typography primitives from juc_sdc for 1:1 Drupal Canvas parity
+import { Group, Heading, Text } from 'juc-astro';
+import { getServicesSections, type ServiceSection } from '../../lib/drupal';
+
+// Fetch all services sections from Drupal JSON:API (with static fallback if offline)
+const sections: ServiceSection[] = await getServicesSections();
+const pageTitle = 'Services | Irulan Media';
+const pageDescription = 'Website design, Drupal development, upgrades, hosting, page speed optimization, and motion animations.';
+---
+
+<!doctype html>
+<html lang="en" data-theme="irulan">
+	<head>
+		<BaseHead title={pageTitle} description={pageDescription} />
+		<!-- Google Fonts for Poppins and Lato to match Drupal theme typography -->
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+			rel="stylesheet"
+		/>
+	</head>
+	<body class="bg-base-100 text-base-content min-h-screen w-full relative overflow-x-hidden m-0 p-0">
+		{/* Standardized Decoupled Site Header Component */}
+		<Header isFront={false} />
+
+		<!-- Main Services Content Flow -->
+		<main class="w-full relative m-0 p-0">
+			<!-- Page Heading & Intro -->
+			<div class="max-w-7xl mx-auto px-4 md:px-8 mb-8 md:mb-12">
+				<h1 class="text-4xl md:text-5xl font-bold tracking-tight text-base-content">
+					Services
+				</h1>
+				<p class="mt-2 text-lg text-base-content/70">
+					Planning, developing, hosting, and optimizing modern digital experiences.
+				</p>
+			</div>
+
+			<!-- Services Component Sequence: mirrors Drupal field--component-tree.html.twig -->
+			<div class="flex flex-col w-full gap-4 md:gap-8">
+				{
+					sections.map((section) => {
+						// Render Hero Section with figure and content slot
+						if (section.type === 'hero') {
+							return (
+								<DaisyHeroWithFigureSlots
+									media={section.media}
+									media_position={section.mediaPosition}
+									background_color={section.backgroundColor}
+									data_theme={section.dataTheme}
+									layout_ratio={section.layoutRatio}
+									media_radius={section.mediaRadius}
+									media_aspect_ratio={section.mediaAspectRatio}
+									min_height={section.minHeight}
+								>
+									{/*
+									 * Content Slot: Direct 1:1 port of Drupal Canvas component structure:
+									 * - juc_sdc:group (juc-astro Group)
+									 *   └── juc_sdc:heading (juc-astro Heading)
+									 *   └── juc_sdc:text (juc-astro Text)
+									 * This replaces ad-hoc inline classes and ensures a single source of truth.
+									 */}
+									<Group
+										flexDirection="column"
+										itemsAlign="start"
+										flexGap="md"
+										padding="sm"
+									>
+										<Heading
+											level={2}
+											textSize="heading-responsive-4xl"
+											textColor="default"
+										>
+											{section.heading}
+										</Heading>
+										<Text text={section.textHtml} />
+									</Group>
+								</DaisyHeroWithFigureSlots>
+							);
+						}
+
+						// Render Divider Section
+						if (section.type === 'divider') {
+							return (
+								<div class="w-full max-w-7xl mx-auto px-4 md:px-8 py-2 md:py-4">
+									<DaisyDivider color={section.color} direction={section.direction} />
+								</div>
+							);
+						}
+
+						return null;
+					})
+				}
+			</div>
+		</main>
+
+		{/* Standardized Decoupled Site Footer Component */}
+		<Footer />
+	</body>
+</html>

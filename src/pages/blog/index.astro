@@ -1,112 +1,133 @@
 ---
-import { Image } from 'astro:assets';
-import { getCollection } from 'astro:content';
-import BaseHead from '../../components/BaseHead.astro';
-import Footer from '../../components/Footer.astro';
-import FormattedDate from '../../components/FormattedDate.astro';
-import Header from '../../components/Header.astro';
-import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+/**
+ * @file src/pages/blog/index.astro
+ * @description Decoupled Drupal -> Astro Blog / Article Listing Page (`/blog`).
+ *
+ * Architecture & Mapping:
+ * - Fetches all published Drupal Article entities (`node:article`) via `getArticles()`
+ *   from `/jsonapi/node/article?include=field_image,field_my_photoswipe,field_tags`.
+ * - Renders a responsive 3-column card grid using the ported `DaisyCardTeaser` SDC component
+ *   from `daisyui-astro`.
+ * - Links each card directly to its article detail route (`/blog/[slug]`), powered by `ArticleLayout.astro`.
+ *
+ * Design System Compliance:
+ * - Strictly utilizes DaisyUI v5 semantic color tokens (`bg-base-100`, `text-base-content`, `border-base-300`, `text-primary`).
+ * - Incorporates Irulan header with responsive SVG `Logo`, `ThemeControllerCircles` swatch switcher,
+ *   and dynamic Linkset navigation `HeaderMenu`.
+ *
+ * Source documentation:
+ * - md/drupal-to-astro-content-progress-tracker.md
+ * - md/astro-implementation-161126.md
+ */
 
-const posts = (await getCollection('blog')).sort(
-	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
+import BaseHead from '../../components/BaseHead.astro';
+// Unified decoupled Header component: handles Logo, ThemeControllerCircles, and Linkset menu drawer
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import { DaisyCardTeaser } from 'daisyui-astro';
+import { getArticles, type Article } from '../../lib/drupal';
+import { SITE_DESCRIPTION } from '../../consts';
+
+// Fetch all live published articles from Drupal 11 JSON:API backend
+const articles: Article[] = await getArticles();
+
+// Page metadata
+const pageTitle = 'Blog & Articles | Irulan Media';
+const pageDescription = 'Insights, tutorials, and notes on Drupal 11, Astro, modern web architecture, and design systems.';
+
+/**
+ * Helper to produce a clean plain-text teaser excerpt from Drupal's processed HTML body.
+ * Strips HTML tags and entities, truncating safely to a maximum character length.
+ *
+ * @param html - Rich text body markup from Drupal.
+ * @param maxLength - Maximum excerpt length before appending ellipsis.
+ */
+function getExcerpt(html: string, maxLength = 140): string {
+	if (!html) return '';
+	// Strip HTML tags and replace common entities
+	const text = html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+	return text.length > maxLength ? `${text.slice(0, maxLength).trim()}...` : text;
+}
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="irulan">
 	<head>
-		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
-		<style>
-			main {
-				width: 960px;
-			}
-			ul {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 2rem;
-				list-style-type: none;
-				margin: 0;
-				padding: 0;
-			}
-			ul li {
-				width: calc(50% - 1rem);
-			}
-			ul li * {
-				text-decoration: none;
-				transition: 0.2s ease;
-			}
-			ul li:first-child {
-				width: 100%;
-				margin-bottom: 1rem;
-				text-align: center;
-			}
-			ul li:first-child img {
-				width: 100%;
-			}
-			ul li:first-child .title {
-				font-size: 2.369rem;
-			}
-			ul li img {
-				margin-bottom: 0.5rem;
-				border-radius: 12px;
-			}
-			ul li a {
-				display: block;
-			}
-			.title {
-				margin: 0;
-				color: rgb(var(--black));
-				line-height: 1;
-			}
-			.date {
-				margin: 0;
-				color: rgb(var(--gray));
-			}
-			ul li a:hover h4,
-			ul li a:hover .date {
-				color: rgb(var(--accent));
-			}
-			ul a:hover img {
-				box-shadow: var(--box-shadow);
-			}
-			@media (max-width: 720px) {
-				ul {
-					gap: 0.5em;
-				}
-				ul li {
-					width: 100%;
-					text-align: center;
-				}
-				ul li:first-child {
-					margin-bottom: 0;
-				}
-				ul li:first-child .title {
-					font-size: 1.563em;
-				}
-			}
-		</style>
+		<!-- SEO BaseHead with OpenGraph & Twitter meta tags -->
+		<BaseHead title={pageTitle} description={pageDescription} />
+
+		<!-- Google Fonts for Poppins and Lato to maintain Drupal theme typography -->
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+			rel="stylesheet"
+		/>
 	</head>
-	<body>
-		<Header />
-		<main>
-			<section>
-				<ul>
-					{posts.map((post) => (
-						<li>
-							<a href={`/blog/${post.id}/`}>
-								{post.data.heroImage && (
-									<Image width={720} height={360} src={post.data.heroImage} alt="" />
-								)}
-								<h4 class="title">{post.data.title}</h4>
-								<p class="date">
-									<FormattedDate date={post.data.pubDate} />
-								</p>
-							</a>
-						</li>
+
+	<body class="bg-base-100 text-base-content min-h-screen w-full relative overflow-x-hidden m-0 p-0 flex flex-col justify-between">
+		{/* Standardized Decoupled Site Header Component */}
+		<Header isFront={false} />
+
+		<!-- Main Article Grid Content Container -->
+		<main class="w-full max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12 flex-grow">
+			<!-- Page Heading Section -->
+			<div class="mb-10 text-center md:text-left border-b border-base-300 pb-6">
+				<h1 class="text-4xl md:text-5xl font-bold tracking-tight text-base-content">
+					Blog
+				</h1>
+				<p class="mt-2 text-lg text-base-content/70 max-w-2xl">
+					{pageDescription}
+				</p>
+			</div>
+
+			<!--
+				Article Grid:
+				Configured as a 3-column responsive layout:
+				- 1 column on mobile (< 768px)
+				- 2 columns on small tablets (768px - 1024px)
+				- 3 columns on desktop (>= 1024px)
+			-->
+			{articles.length > 0 ? (
+				<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+					{articles.map((article) => (
+						<div class="views-row h-full flex flex-col">
+							<!--
+								DaisyCardTeaser:
+								Port of Drupal SDC daisyui_sdc:daisy-card-teaser.
+								Includes title, link, optional featured media thumbnail, category badge,
+								formatted date, and plain-text excerpt.
+							-->
+							<DaisyCardTeaser
+								heading_text={article.title}
+								url={`/blog/${article.slug}`}
+								media={
+									article.featuredImageUrl
+										? {
+												src: article.featuredImageUrl,
+												alt: article.title,
+											}
+										: undefined
+								}
+								category={article.tags.length > 0 ? article.tags[0] : 'Article'}
+								date={article.formattedDate}
+								text={getExcerpt(article.bodyHtml, 130)}
+								aspect_ratio="3:2"
+								height="full"
+								style="border"
+								background="base-200"
+							/>
+						</div>
 					))}
-				</ul>
-			</section>
+				</div>
+			) : (
+				<div class="text-center py-16 bg-base-200 rounded-2xl border border-base-300">
+					<p class="text-lg text-base-content/70">No articles found in Drupal JSON:API backend.</p>
+				</div>
+			)}
 		</main>
+
+		{/* Standardized Decoupled Site Footer Component */}
 		<Footer />
 	</body>
 </html>

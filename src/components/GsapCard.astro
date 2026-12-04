@@ -1,0 +1,296 @@
+---
+/**
+ * @file GsapCard.astro
+ * @description Interactive card with GSAP timeline animations, customizable motion presets
+ * (pulse, float, bounce, glow), DaisyUI semantic color tokens, and text props.
+ *
+ * Direct 1:1 port of Drupal Single Directory Component (SDC):
+ * `sdc_animation_gsap:gsap-card` (drupal/web/modules/custom/sdc_animation_gsap/components/gsap-card/)
+ * Status: Proof of Concept (POC) / Work in Progress (WIP).
+ *
+ * Supported features:
+ * - GSAP choreography presets: pulse, float, bounce, glow.
+ * - Dynamic loop cycle duration (seconds).
+ * - Interactive mouse hover acceleration with 3D perspective scale.
+ * - DaisyUI semantic color tokens (`primary`, `secondary`, `accent`, `neutral`).
+ */
+
+export interface Props {
+  /**
+   * Card heading title.
+   */
+  title?: string;
+
+  /**
+   * Body description copy.
+   */
+  text?: string;
+
+  /**
+   * Top pill badge label.
+   */
+  badge_text?: string;
+  badgeText?: string;
+
+  /**
+   * DaisyUI semantic accent color token.
+   */
+  color?: 'primary' | 'secondary' | 'accent' | 'neutral';
+
+  /**
+   * GSAP animation choreography preset.
+   */
+  animation_type?: 'pulse' | 'float' | 'bounce' | 'glow';
+  animationType?: 'pulse' | 'float' | 'bounce' | 'glow';
+
+  /**
+   * Speed of one complete animation loop cycle in seconds.
+   */
+  duration?: number;
+
+  /**
+   * Whether mouse hover interaction tilts/scales the card.
+   */
+  interactive_hover?: boolean;
+  interactiveHover?: boolean;
+
+  /**
+   * Optional additional CSS classes.
+   */
+  class?: string;
+  className?: string;
+}
+
+const {
+  title = 'GSAP Interactive Card',
+  text = 'Silky smooth 60fps animations powered by GreenSock GSAP, fully configured through props.',
+  badge_text,
+  badgeText = badge_text || 'GSAP 3',
+  color = 'primary',
+  animation_type,
+  animationType = animation_type || 'pulse',
+  duration = 2,
+  interactive_hover,
+  interactiveHover = interactive_hover !== undefined ? interactive_hover : true,
+  class: extraClass = '',
+  className = '',
+} = Astro.props;
+
+// 1. Color badge classes
+const badgeColorMap: Record<string, string> = {
+  primary: 'badge-primary',
+  secondary: 'badge-secondary',
+  accent: 'badge-accent',
+  neutral: 'badge-neutral',
+};
+
+// 2. Color border hover classes
+const borderHoverMap: Record<string, string> = {
+  primary: 'hover:border-primary',
+  secondary: 'hover:border-secondary',
+  accent: 'hover:border-accent',
+  neutral: 'hover:border-neutral',
+};
+
+// 3. Icon color token map
+const iconColorMap: Record<string, string> = {
+  primary: 'text-primary',
+  secondary: 'text-secondary',
+  accent: 'text-accent',
+  neutral: 'text-neutral',
+};
+
+// 4. Accent line color token map
+const accentLineMap: Record<string, string> = {
+  primary: 'bg-primary/40',
+  secondary: 'bg-secondary/40',
+  accent: 'bg-accent/40',
+  neutral: 'bg-neutral/40',
+};
+
+const cardClasses = [
+  'sdc-gsap-card relative w-full max-w-md p-6 my-4 rounded-3xl bg-base-200 border border-base-300 shadow-lg transition-colors duration-300',
+  borderHoverMap[color] || 'hover:border-primary',
+  extraClass,
+  className,
+]
+  .filter(Boolean)
+  .join(' ');
+---
+
+<div
+  class={cardClasses}
+  data-gsap-animation={animationType}
+  data-gsap-duration={duration}
+  data-gsap-hover={interactiveHover ? 'true' : 'false'}
+>
+  {/* Top Row: Pill Badge and Vector Motion Indicator Icon */}
+  <div class="flex items-center justify-between mb-4">
+    <span class={`badge ${badgeColorMap[color] || 'badge-primary'} font-semibold text-xs py-2 px-3`}>
+      {badgeText}
+    </span>
+
+    <div
+      class={`gsap-card-icon w-8 h-8 rounded-full bg-base-100 flex items-center justify-center ${iconColorMap[color] || 'text-primary'} shadow-sm`}
+    >
+      <svg
+        class="w-4 h-4"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+      </svg>
+    </div>
+  </div>
+
+  {/* Card Content */}
+  <div class="gsap-card-body">
+    <h3 class="text-xl font-bold text-base-content mb-2 tracking-tight">
+      {title}
+    </h3>
+
+    {
+      text && (
+        <p class="text-sm text-base-content/80 leading-relaxed">
+          {text}
+        </p>
+      )
+    }
+  </div>
+
+  {/* Bottom Accent Status Line */}
+  <div class={`gsap-accent-line mt-4 h-1 w-12 rounded-full ${accentLineMap[color] || 'bg-primary/40'}`}></div>
+</div>
+
+<style>
+  .sdc-gsap-card {
+    will-change: transform, box-shadow;
+    transform-style: preserve-3d;
+  }
+  .sdc-gsap-card .gsap-card-icon {
+    will-change: transform;
+  }
+  .sdc-gsap-card .gsap-accent-line {
+    will-change: transform, width;
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+
+  /**
+   * Initializes GSAP animations for all GsapCard components on the page.
+   * Scoped to each card instance via data attributes.
+   */
+  function initGsapCards() {
+    const cards = document.querySelectorAll<HTMLElement>('.sdc-gsap-card:not([data-gsap-ready="true"])');
+
+    cards.forEach((card) => {
+      card.setAttribute('data-gsap-ready', 'true');
+
+      const animType = card.getAttribute('data-gsap-animation') || 'pulse';
+      const duration = parseFloat(card.getAttribute('data-gsap-duration') || '2') || 2;
+      const hasHover = card.getAttribute('data-gsap-hover') === 'true';
+
+      const icon = card.querySelector<HTMLElement>('.gsap-card-icon');
+      const accentLine = card.querySelector<HTMLElement>('.gsap-accent-line');
+
+      // Create isolated timeline for this component instance
+      const tl = gsap.timeline({ repeat: -1, yoyo: true });
+
+      switch (animType) {
+        case 'float':
+          tl.to(card, {
+            y: -10,
+            duration: duration,
+            ease: 'sine.inOut',
+          });
+          if (icon) {
+            gsap.to(icon, {
+              rotate: 15,
+              duration: duration * 0.8,
+              repeat: -1,
+              yoyo: true,
+              ease: 'sine.inOut',
+            });
+          }
+          break;
+
+        case 'bounce':
+          if (icon) {
+            tl.to(icon, {
+              y: -8,
+              scale: 1.15,
+              duration: duration * 0.5,
+              ease: 'power2.out',
+            }).to(icon, {
+              y: 0,
+              scale: 1,
+              duration: duration * 0.5,
+              ease: 'bounce.out',
+            });
+          }
+          break;
+
+        case 'glow':
+          tl.to(card, {
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
+            duration: duration,
+            ease: 'power1.inOut',
+          });
+          if (accentLine) {
+            gsap.to(accentLine, {
+              width: '100%',
+              duration: duration,
+              repeat: -1,
+              yoyo: true,
+              ease: 'power2.inOut',
+            });
+          }
+          break;
+
+        case 'pulse':
+        default:
+          if (icon) {
+            tl.to(icon, {
+              scale: 1.25,
+              duration: duration * 0.5,
+              ease: 'sine.inOut',
+            }).to(icon, {
+              scale: 1,
+              duration: duration * 0.5,
+              ease: 'sine.inOut',
+            });
+          }
+          break;
+      }
+
+      // Mouse hover interaction
+      if (hasHover) {
+        card.addEventListener('mouseenter', () => {
+          gsap.to(card, {
+            scale: 1.03,
+            duration: 0.3,
+            ease: 'power2.out',
+          });
+        });
+
+        card.addEventListener('mouseleave', () => {
+          gsap.to(card, {
+            scale: 1.0,
+            duration: 0.3,
+            ease: 'power2.out',
+          });
+        });
+      }
+    });
+  }
+
+  // Run on initial load and client transitions
+  initGsapCards();
+  document.addEventListener('astro:page-load', initGsapCards);
+</script>

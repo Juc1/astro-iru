@@ -1,0 +1,60 @@
+---
+/**
+ * @file src/pages/contact.astro
+ * @description Decoupled Drupal 11 -> Astro Contact Page.
+ *
+ * Page Architecture & Mapping:
+ * - In Drupal, `/contact` is configured as `canvas_page: 1` ("Contact") in the Canvas page builder,
+ *   which embeds the `block.webform_block` (`contact` webform).
+ * - In Astro, this page renders:
+ *     1. The standard decoupled site header (Logo, ThemeControllerCircles, HeaderMenu).
+ *     2. A clean hero section with heading and introduction matching the Irulan theme aesthetic.
+ *     3. The `DrupalWebformContact` component which interacts directly with Drupal 11's REST API.
+ *
+ * Design System Compliance:
+ * - Strictly utilizes DaisyUI v5 semantic tokens (`bg-base-100`, `bg-base-200`, `text-base-content`).
+ * - Adopts the Irulan theme typography scale (`text-base: 1.5rem`, `text-4xl: 2.5rem`, `font-sans: Poppins`).
+ * - Completely responsive and reactive to the global DaisyUI theme controller (`coffee`, `pink`, `dark`, etc.).
+ */
+
+import BaseHead from '../components/BaseHead.astro';
+// Unified decoupled Header component: handles Logo, ThemeControllerCircles, and Linkset menu drawer
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import DrupalWebformContact from '../components/DrupalWebformContact.astro';
+
+const pageTitle = 'Contact | Irulan Media';
+const pageDescription = 'Get in touch for website design, Drupal development, upgrades, and motion animations.';
+---
+
+<!doctype html>
+<html lang="en" data-theme="irulan">
+	<head>
+		<BaseHead title={pageTitle} description={pageDescription} />
+	</head>
+	<body class="bg-base-100 text-base-content min-h-screen w-full relative overflow-x-hidden m-0 p-0 flex flex-col justify-between">
+		{/* Standardized Decoupled Site Header Component */}
+		<Header isFront={false} />
+
+		<!-- Main Contact Content Section -->
+		<main class="w-full relative m-0 px-4 md:px-8 py-8 md:py-16 flex-1">
+			<!-- Page Header / Intro Container -->
+			<div class="max-w-3xl mx-auto text-center mb-10 md:mb-14">
+				<h1 class="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-base-content mb-4">
+					Get in Touch
+				</h1>
+				<p class="text-lg md:text-xl text-base-content/75 max-w-2xl mx-auto leading-relaxed">
+					Have a project in mind, need technical Drupal expertise, or want to discuss interactive motion design? 				</p>
+			</div>
+
+			<!-- Decoupled Drupal Webform Component -->
+			<DrupalWebformContact
+				title="Send a message"
+				description="Complete the fields below..."
+			/>
+		</main>
+
+		{/* Standardized Decoupled Site Footer Component */}
+		<Footer />
+	</body>
+</html>

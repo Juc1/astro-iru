@@ -1,0 +1,432 @@
+---
+/**
+ * @file FruitGirlUnified.astro
+ * @description Decoupled Astro implementation of Drupal SDC `irulan:fruit-girl-unified`.
+ *
+ * Encapsulates:
+ * 1. Preloader ripple animation with DaisyUI color variables.
+ * 2. Dual-layer SVG hero illustration with dynamic SVG hueRotate color matrix filters.
+ * 3. GSAP typing sequence with TextPlugin for staggered text lines.
+ * 4. Phosphor vector icons (rocket, sparkle, lightning) reacting to theme semantic colors.
+ * 5. Decoupled MutationObserver theme bridge: passively watches root `<html data-theme="...">`
+ *    and smoothly executes a ping-pong mask wipe across the artwork.
+ * 6. Reveals the overlay `<ThemeControllerCircles />` when the animation completes.
+ *
+ * Source Drupal SDC: web/themes/custom/irulan/components/animations/fruit-girl-unified/
+ */
+
+export interface Props {
+  /** Optional additional Tailwind utility classes for positioning and sizing the SVG */
+  class?: string;
+}
+
+const {
+  class: className = "absolute top-0 left-0 w-full h-auto block select-none",
+} = Astro.props;
+---
+
+<!-- 1. Preloader overlay matching Drupal SDC layout -->
+<div class="preloader" id="hero-preloader">
+  <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid" class="lds-ripple" style="background:0 0">
+    <circle cx="50" cy="50" r="4.719" fill="none" stroke-width="2">
+      <animate attributeName="r" calcMode="spline" values="0;40" keyTimes="0;1" dur="3" keySplines="0 0.2 0.8 1" begin="-1.5s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" calcMode="spline" values="1;0" keyTimes="0;1" dur="3" keySplines="0.2 0 0.8 1" begin="-1.5s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="50" cy="50" r="27.591" fill="none" stroke-width="2">
+      <animate attributeName="r" calcMode="spline" values="0;40" keyTimes="0;1" dur="3" keySplines="0 0.2 0.8 1" begin="0s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" calcMode="spline" values="1;0" keyTimes="0;1" dur="3" keySplines="0.2 0 0.8 1" begin="0s" repeatCount="indefinite"/>
+    </circle>
+  </svg>
+</div>
+
+<!-- 2. Main Fruit Girl SVG canvas -->
+<svg
+  id="fruitgirl"
+  viewBox="0 0 2000 1000"
+  version="1.1"
+  xmlns="http://www.w3.org/2000/svg"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+  xml:space="preserve"
+  class={className}
+  style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:1.5;"
+>
+  <defs>
+    <!-- Dynamic color matrix filter for the bottom illustration layer -->
+    <filter id="filter-bottom">
+      <feColorMatrix id="matrix-bottom" in="SourceGraphic" type="hueRotate" values="0" result="A" />
+    </filter>
+
+    <!-- Dynamic color matrix filter for the top illustration layer -->
+    <filter id="filter-top">
+      <feColorMatrix id="matrix-top" in="SourceGraphic" type="hueRotate" values="0" result="A" />
+    </filter>
+
+    <!-- Wipe clip path used by GSAP to transition between layers -->
+    <clipPath id="mymask">
+      <rect id="mask" width="2000" height="2000"/>
+    </clipPath>
+
+    <!-- Secondary clip path definition matching Drupal template -->
+    <rect id="mask2" x="0" y="2000" width="2000" height="2000"/>
+    <clipPath id="mymask2">
+      <use xlink:href="#mask2" style="overflow:visible;"/>
+    </clipPath>
+
+    <!-- Chevron mask rectangle -->
+    <mask id="chevron-mask" maskUnits="userSpaceOnUse">
+      <rect id="mymaskrect" x="20px" y="610px" width="50" height="50" style="fill:white" />
+    </mask>
+  </defs>
+
+  <!-- Bottom layer: reveals new theme color during wipe transitions -->
+  <image
+    id="girl2"
+    filter="url(#filter-bottom)"
+    xlink:href="/images/fruit-girl-091022-blue.webp"
+  />
+
+  <!-- Top layer: clipped by GSAP mask for horizontal swipe transitions -->
+  <image
+    id="girl1"
+    class="girl-blue"
+    filter="url(#filter-top)"
+    style="clip-path:url(#mymask)"
+    xlink:href="/images/fruit-girl-091022-blue.webp"
+  />
+
+  <!-- Text and vector icons grouping -->
+  <g id="text-wrapper">
+    <g class="svgtext" transform="matrix(1,0,0,1,150,433.321)">
+      <!-- Line 1: Typewritten "Websites with " followed by inline animated icons -->
+      <text x="0px" y="35.352px" id="svgtext1"></text>
+      <!-- Line 2: Typewritten "Drupal," -->
+      <text x="0px" y="95.352px" id="svgtext2"></text>
+      <!-- Line 3: Typewritten "Animation ," with yoyo effect -->
+      <text x="0px" y="155.352px" id="svgtext3"></text>
+      <!-- Line 4: Typewritten email address "hello@irulan.media" -->
+      <text x="0px" y="215.352px" id="svgtext4"></text>
+
+      <!-- Feature Phosphor vector icons positioned next to line 1 -->
+      <g id="feature-icons" style="visibility: hidden; opacity: 0;">
+        <!-- Rocket Fill Icon (Primary Theme Color) -->
+        <g id="icon-rocket" class="feature-icon icon-primary" transform="translate(0, -4)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" fill="currentColor" viewBox="0 0 256 256">
+            <path d="M152,224a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,224Zm71.62-68.17-12.36,55.63a16,16,0,0,1-25.51,9.11L158.51,200h-61L70.25,220.57a16,16,0,0,1-25.51-9.11L32.38,155.83a16.09,16.09,0,0,1,3.32-13.71l28.56-34.26a123.07,123.07,0,0,1,8.57-36.67c12.9-32.34,36-52.63,45.37-59.85a16,16,0,0,1,19.6,0c9.34,7.22,32.47,27.51,45.37,59.85a123.07,123.07,0,0,1,8.57,36.67l28.56,34.26A16.09,16.09,0,0,1,223.62,155.83Zm-139.23,34Q68.28,160.5,64.83,132.16L48,152.36,60.36,208l.18-.13ZM140,100a12,12,0,1,0-12,12A12,12,0,0,0,140,100Zm68,52.36-16.83-20.2q-3.42,28.28-19.56,57.69l23.85,18,.18.13Z"></path>
+          </svg>
+        </g>
+        <!-- Sparkle Fill Icon (Secondary Theme Color) -->
+        <g id="icon-sparkle" class="feature-icon icon-secondary" transform="translate(46, -4)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" fill="currentColor" viewBox="0 0 256 256">
+            <path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"></path>
+          </svg>
+        </g>
+        <!-- Lightning Fill Icon (Accent Theme Color) -->
+        <g id="icon-lightning" class="feature-icon icon-accent" transform="translate(92, -4)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" fill="currentColor" viewBox="0 0 256 256">
+            <path d="M213.85,125.46l-112,120a8,8,0,0,1-13.69-7l14.66-73.33L45.19,143.49a8,8,0,0,1-3-13l112-120a8,8,0,0,1,13.69,7L153.18,90.9l57.63,21.61a8,8,0,0,1,3,12.95Z"></path>
+          </svg>
+        </g>
+      </g>
+    </g>
+
+    <!-- Chevron arrow pointing to email address -->
+    <text x="50px" y="655px" style="visibility:hidden;" id="chevron">&rsaquo;</text>
+  </g>
+</svg>
+
+<style>
+  /*
+   * Smooth color transition for page and SVG elements when theme changes
+   */
+  :global(:root) {
+    transition: background-color 3s ease, color 3s ease, border-color 3s ease;
+  }
+
+  .preloader {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    width: 100%;
+    background-color: var(--color-base-100, #1d232a);
+    color: var(--color-base-content, #ffffff);
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 9999;
+    transition: opacity 0.3s linear;
+  }
+
+  .lds-ripple circle:first-child {
+    stroke: var(--color-primary, #5699d2);
+  }
+
+  .lds-ripple circle:last-child {
+    stroke: var(--color-secondary, #1d3f72);
+  }
+
+  .svgtext text {
+    font-family: "Poppins", system-ui, -apple-system, sans-serif;
+    font-size: 48px;
+    fill: var(--color-base-content, #ffffff);
+  }
+
+  #chevron {
+    font-family: "Lato", system-ui, -apple-system, sans-serif;
+    font-size: 84px;
+    fill: var(--color-base-content, #ffffff);
+  }
+
+  .icon-primary {
+    color: var(--color-primary, #f43098);
+  }
+
+  .icon-secondary {
+    color: var(--color-secondary, #13ecf3);
+  }
+
+  .icon-accent {
+    color: var(--color-accent, #db924c);
+  }
+
+  .feature-icon {
+    transform-box: fill-box;
+    transform-origin: center center;
+  }
+
+  @media screen and (max-width: 480px) {
+    .svgtext text {
+      font-size: 80px;
+    }
+  }
+</style>
+
+<script>
+  import { gsap } from "gsap";
+  import { TextPlugin } from "gsap/TextPlugin";
+
+  // Register GSAP TextPlugin for typewriter animation
+  gsap.registerPlugin(TextPlugin);
+
+  function initFruitGirlAnimation() {
+    const fruitGirlSvg = document.querySelector("svg#fruitgirl") as SVGSVGElement | null;
+    if (!fruitGirlSvg || fruitGirlSvg.dataset.initialized === "true") return;
+    fruitGirlSvg.dataset.initialized = "true";
+
+    const mask = document.querySelector("#mask");
+    const matrixTop = document.querySelector("#matrix-top");
+    const matrixBottom = document.querySelector("#matrix-bottom");
+
+    // Theme-to-Hue rotation mapping matching DaisyUI themes defined in irulan/daisyui_sdc
+    const themeToConfig: Record<string, { hue: number; label: string }> = {
+      orange:    { hue: 180, label: "Orange" },
+      retro:     { hue: 60,  label: "Retro Pink" },
+      coffee:    { hue: 160, label: "Coffee Gold" },
+      valentine: { hue: 280, label: "Valentine Magenta" },
+      aqua:      { hue: 300, label: "Aqua Cyan" },
+      // Aliases and system fallbacks
+      pink:      { hue: 60,  label: "Pink" },
+      dark:      { hue: 120, label: "Dark Red" },
+      lemonade:  { hue: 240, label: "Lemonade Green" },
+      irulan:    { hue: 0,   label: "Irulan Default" },
+      default:   { hue: 0,   label: "Default" },
+    };
+
+    // Detect initial theme on DOM load
+    const currentActiveTheme = document.documentElement.getAttribute("data-theme") ||
+                               localStorage.getItem("theme") ||
+                               "irulan";
+    const initialConfig = themeToConfig[currentActiveTheme] || { hue: 0, label: currentActiveTheme };
+
+    let currentHue = initialConfig.hue;
+    let isTopVisible = true;
+    let isAnimating = false;
+
+    // Initialize SVG filter matrix matching the initial active theme
+    if (matrixTop && matrixBottom && mask) {
+      gsap.set(matrixTop, { attr: { values: initialConfig.hue } });
+      gsap.set(matrixBottom, { attr: { values: initialConfig.hue } });
+      gsap.set(mask, { attr: { x: 0 } });
+    }
+
+    // Core wipe transition (GSAP 2-layer ping-pong reveal across artwork)
+    function triggerWipe(targetHue: number, onCompleteCallback?: () => void) {
+      if (targetHue === currentHue && !isAnimating) return;
+      if (isAnimating) return;
+      isAnimating = true;
+
+      if (isTopVisible) {
+        // Top layer is visible: set Bottom layer to target hue and wipe mask across
+        gsap.set(matrixBottom, { attr: { values: targetHue } });
+        gsap.to(mask, {
+          attr: { x: 2000 },
+          duration: 2.5,
+          ease: "power2.inOut",
+          onComplete: () => {
+            gsap.set(mask, { attr: { x: -2000 } });
+            isTopVisible = false;
+            isAnimating = false;
+            currentHue = targetHue;
+            if (onCompleteCallback) onCompleteCallback();
+          }
+        });
+      } else {
+        // Bottom layer is visible: set Top layer to target hue and wipe mask back
+        gsap.set(matrixTop, { attr: { values: targetHue } });
+        gsap.to(mask, {
+          attr: { x: 0 },
+          duration: 2.5,
+          ease: "power2.inOut",
+          onComplete: () => {
+            gsap.set(mask, { attr: { x: 0 } });
+            isTopVisible = true;
+            isAnimating = false;
+            currentHue = targetHue;
+            if (onCompleteCallback) onCompleteCallback();
+          }
+        });
+      }
+    }
+
+    // Reactive Theme Bridge: Watch for data-theme attribute updates on <html>
+    const themeObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === "attributes" && mutation.attributeName === "data-theme") {
+          const newTheme = document.documentElement.getAttribute("data-theme") || "default";
+          const targetConfig = themeToConfig[newTheme] || { hue: 0 };
+          triggerWipe(targetConfig.hue);
+        }
+      }
+    });
+
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"]
+    });
+
+    // Preloader fade effect on load
+    const preloader = document.getElementById("hero-preloader");
+    if (preloader) {
+      const fadeEffect = () => {
+        gsap.to(preloader, {
+          opacity: 0,
+          duration: 0.5,
+          onComplete: () => {
+            preloader.style.display = "none";
+          }
+        });
+      };
+      if (document.readyState === "complete") {
+        fadeEffect();
+      } else {
+        window.addEventListener("load", fadeEffect);
+      }
+    }
+
+    // Responsive mobile viewbox adjustments
+    if (window.matchMedia("(max-width: 768px)").matches) {
+      gsap.set(fruitGirlSvg, { attr: { viewBox: "20 80 980 2000" } });
+    }
+
+    // Text & Icons timeline sequence
+    const tltext = gsap.timeline();
+    const svgText1 = document.querySelector("#svgtext1");
+    const featureIcons = document.querySelector("#feature-icons");
+    const iconRocket = document.querySelector("#icon-rocket");
+    const iconSparkle = document.querySelector("#icon-sparkle");
+    const iconLightning = document.querySelector("#icon-lightning");
+
+    // Dynamically position icons immediately following "Websites with "
+    const positionFeatureIcons = () => {
+      if (svgText1 && featureIcons) {
+        try {
+          const textWidth = (svgText1 as SVGTextElement).getComputedTextLength();
+          if (textWidth > 0) {
+            featureIcons.setAttribute("transform", `translate(${textWidth + 14}, 0)`);
+          }
+        } catch {
+          featureIcons.setAttribute("transform", "translate(340, 0)");
+        }
+      }
+    };
+
+    // 1. Type "Websites with "
+    tltext.to(svgText1, {
+      text: "Websites with ",
+      duration: 2.2,
+      delay: 0.5,
+      ease: "none",
+      onUpdate: positionFeatureIcons,
+      onComplete: positionFeatureIcons
+    });
+
+    // 2. Animate icons
+    if (featureIcons) {
+      tltext.to(featureIcons, { autoAlpha: 1, duration: 0.1 }, "-=0.1");
+
+      if (iconRocket) {
+        tltext.fromTo(iconRocket,
+          { scale: 0, rotation: -30, transformOrigin: "50% 50%" },
+          { scale: 1, rotation: 0, duration: 0.5, ease: "back.out(2)" }
+        );
+      }
+
+      if (iconSparkle) {
+        tltext.fromTo(iconSparkle,
+          { scale: 0, rotation: -20, transformOrigin: "50% 50%" },
+          { scale: 1, rotation: 0, duration: 0.45, ease: "back.out(2.5)" },
+          "-=0.25"
+        );
+      }
+
+      if (iconLightning) {
+        tltext.fromTo(iconLightning,
+          { scale: 0, rotation: 20, transformOrigin: "50% 50%" },
+          { scale: 1, rotation: 0, duration: 0.45, ease: "back.out(2.5)" },
+          "-=0.25"
+        );
+      }
+
+      // Idle subtle floating animation
+      tltext.add(() => {
+        if (iconSparkle) {
+          gsap.to(iconSparkle, {
+            scale: 1.15,
+            duration: 1.2,
+            repeat: -1,
+            yoyo: true,
+            ease: "sine.inOut"
+          });
+        }
+        if (iconRocket) {
+          gsap.to(iconRocket, {
+            y: -3,
+            duration: 1.5,
+            repeat: -1,
+            yoyo: true,
+            ease: "sine.inOut"
+          });
+        }
+      });
+    }
+
+    // 3. Continue lines 2, 3, 4
+    tltext.to("#svgtext2", { text: "Drupal,", duration: 1 }, "+=0.3")
+          .to("#svgtext3", { text: "Animation ,", duration: 1, repeat: 2, yoyo: true })
+          .to("#svgtext4", { text: "hello@irulan.media", duration: 1 })
+          .to("#chevron", { autoAlpha: 1, x: 20, duration: 0.5 });
+
+    // 4. Reveal the theme controller circles after text finishes typing
+    const themeController = document.querySelector(".homepage-theme-controller");
+    if (themeController) {
+      tltext.to(themeController, { autoAlpha: 1, duration: 2 }, "+=0.3");
+    }
+  }
+
+  // Execute on DOMContentLoaded or client execution
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initFruitGirlAnimation);
+  } else {
+    initFruitGirlAnimation();
+  }
+</script>

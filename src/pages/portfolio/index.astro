@@ -1,0 +1,91 @@
+---
+/**
+ * @file src/pages/portfolio/index.astro
+ * @description Decoupled Drupal -> Astro Portfolio Listing Page.
+ *
+ * Recreates the Drupal `/portfolio` page:
+ * - In Drupal, `/portfolio` is a Canvas page (`canvas_page: 3`) rendering View `portfolio:block_1`.
+ * - In Drupal, the View uses `views-view-unformatted--portfolio.html.twig` and renders nodes
+ *   of content type "portfolio" in `card` view mode via `daisyui_sdc:daisy-card-teaser`.
+ * - In Astro, this page queries Drupal Core's `/jsonapi/node/portfolio?include=field_image`
+ *   via `getPortfolios()` and renders each item using `DaisyCardTeaser`.
+ *
+ * Source documentation: md/astro-homepage-implementation.md
+ */
+import BaseHead from '../../components/BaseHead.astro';
+// Unified decoupled Header component: handles Logo, ThemeControllerCircles, and Linkset menu drawer
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import { DaisyCardTeaser } from 'daisyui-astro';
+// Ported layout primitive from juc_sdc for 1:1 Drupal Canvas parity
+import { Section } from 'juc-astro';
+import { getPortfolios, type PortfolioItem } from '../../lib/drupal';
+import { SITE_DESCRIPTION } from '../../consts';
+
+// Fetch all published portfolio nodes from Drupal JSON:API
+const portfolios: PortfolioItem[] = await getPortfolios();
+const pageTitle = 'Portfolio | Irulan Media';
+---
+
+<!doctype html>
+<html lang="en" data-theme="irulan">
+	<head>
+		<BaseHead title={pageTitle} description="Portfolio of mobile, SEO-friendly websites, Drupal, and animation projects." />
+		<!-- Google Fonts for Poppins and Lato to match Drupal theme typography -->
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+			rel="stylesheet"
+		/>
+	</head>
+	<body class="bg-base-100 text-base-content min-h-screen w-full relative overflow-x-hidden m-0 p-0">
+		{/* Standardized Decoupled Site Header Component */}
+		<Header isFront={false} />
+
+		<!-- Main Portfolio Content Container -->
+		<main class="w-full max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
+			<!-- Page Heading -->
+			<div class="mb-10 text-center md:text-left border-b border-base-300 pb-6">
+				<h1 class="text-4xl md:text-5xl font-bold tracking-tight text-base-content">
+					Portfolio
+				</h1>
+				<p class="mt-2 text-lg text-base-content/70">
+					Websites, Drupal systems, and creative digital experiences.
+				</p>
+			</div>
+
+			{/*
+			 * Portfolio Grid Section: Direct 1:1 port of Drupal Canvas page 3 (Portfolio)
+			 * which wraps views_block:portfolio-block_1 in juc_sdc:section with 3-column layout.
+			 */}
+			<Section width="100%" columns="33-33-33">
+				{
+					portfolios.map((item) => (
+						<div class="views-row h-full flex flex-col">
+							<DaisyCardTeaser
+								heading_text={item.title}
+								url={item.link?.uri || `/portfolio/${item.slug}`}
+								media={
+									item.imageUrl
+										? {
+												src: item.imageUrl,
+												alt: item.imageAlt || item.title,
+											}
+										: undefined
+								}
+								text={item.descriptionHtml}
+								aspect_ratio="3:2"
+								height="full"
+								style="full"
+							/>
+						</div>
+					))
+				}
+			</Section>
+		</main>
+
+		{/* Standardized Decoupled Site Footer Component */}
+		<Footer />
+	</body>
+</html>

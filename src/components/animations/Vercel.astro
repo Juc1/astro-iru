@@ -1,0 +1,125 @@
+---
+/**
+ * @file src/components/animations/Vercel.astro
+ * @description Decoupled Astro port of Drupal SDC `irulan:vercel`.
+ *
+ * Visual & Animation Architecture:
+ * - Recreates the iconic Vercel triad: 'Develop. Preview. Ship.' with custom gradients.
+ * - Transitions opacity between active gradient states and inactive dark states using GSAP timeline.
+ * - Dynamically switches SVG viewBox between single-row desktop layout and stacked mobile layout.
+ *
+ * Source: drupal/web/themes/custom/irulan/components/animations/vercel/
+ */
+
+export interface Props {
+  /** Optional custom CSS classes for the outer container */
+  class?: string;
+}
+
+const { class: className = "w-full flex items-center justify-center py-6" } = Astro.props;
+---
+
+<div class={`vercel-animation-wrapper ${className}`}>
+  <!-- Montserrat font link for typography parity -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap" rel="stylesheet" />
+
+  <svg
+    id="vercel"
+    version="1.1"
+    xmlns="http://www.w3.org/2000/svg"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    x="0px"
+    y="0px"
+    viewBox="0 0 46 46"
+    class="w-full max-w-xl mx-auto block select-none"
+    xml:space="preserve"
+  >
+    <defs>
+      <!-- Gradient blue-cyan -->
+      <linearGradient id="gradient-blue">
+        <stop offset="0%" style="stop-color:#7928ca;" />
+        <stop offset="100%" style="stop-color:#00dfd8;" />
+      </linearGradient>
+      <!-- Gradient red-pink -->
+      <linearGradient id="gradient-red">
+        <stop offset="0%" style="stop-color:#7928ca;" />
+        <stop offset="100%" style="stop-color:#ff0080;" />
+      </linearGradient>
+      <!-- Gradient orange-yellow -->
+      <linearGradient id="gradient-orange">
+        <stop offset="0%" style="stop-color:#ff4d4d;" />
+        <stop offset="100%" style="stop-color:#f9cb28;" />
+      </linearGradient>
+    </defs>
+
+    <!-- Desktop horizontal layout -->
+    <g id="develop">
+      <text class="mytext" id="develop-black" transform="matrix(1 0 0 1 2 10)">Develop. </text>
+      <text class="mytext" id="develop-blue" transform="matrix(1 0 0 1 2 10)" style="fill:url(#gradient-blue)">Develop.</text>
+    </g>
+    <g id="preview">
+      <text class="mytext" id="preview-pink" transform="matrix(1 0 0 1 48 10)" style="fill:url(#gradient-red)">Preview.</text>
+      <text class="mytext" id="preview-black" transform="matrix(1 0 0 1 48 10)">Preview.</text>
+    </g>
+    <g id="ship">
+      <text class="mytext" id="ship-orange" transform="matrix(1 0 0 1 93 10)" style="fill:url(#gradient-orange)">Ship.</text>
+      <text class="mytext" id="ship-black" transform="matrix(1 0 0 1 93 10)">Ship.</text>
+    </g>
+
+    <!-- Mobile stacked layout -->
+    <g id="preview-mobile">
+      <text class="mytext" id="preview-pink-m" transform="matrix(1 0 0 1 2 25)" style="fill:url(#gradient-red)">Preview.</text>
+      <text class="mytext" id="preview-black-m" transform="matrix(1 0 0 1 2 25)">Preview.</text>
+    </g>
+    <g id="ship-mobile">
+      <text class="mytext" id="ship-orange-m" transform="matrix(1 0 0 1 10 40)" style="fill:url(#gradient-orange)">Ship.</text>
+      <text class="mytext" id="ship-black-m" transform="matrix(1 0 0 1 10 40)">Ship.</text>
+    </g>
+  </svg>
+</div>
+
+<style>
+  .mytext {
+    font-family: 'Montserrat', sans-serif;
+    font-weight: 800;
+    font-size: 9px;
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+
+  function initVercelAnimation() {
+    const svg = document.querySelector<SVGSVGElement>('svg#vercel');
+    if (!svg) return;
+
+    // Viewport responsive viewBox
+    const mediaQuery = window.matchMedia('(min-width: 480px)');
+    function handleViewport(e: MediaQueryList | MediaQueryListEvent) {
+      if (e.matches) {
+        gsap.set(svg, { attr: { viewBox: '0 0 120 15' } });
+      } else {
+        gsap.set(svg, { attr: { viewBox: '0 0 46 46' } });
+      }
+    }
+    handleViewport(mediaQuery);
+    mediaQuery.addEventListener('change', handleViewport);
+
+    // Fade sequence: Develop -> Preview -> Ship
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 2 });
+    tl.to('#develop-blue', { duration: 1.5, opacity: 0, delay: 1.5 })
+      .to('#preview-black', { duration: 1.5, opacity: 0 }, '<')
+      .to('#preview-black', { duration: 1.5, opacity: 1, delay: 1.5 })
+      .to('#ship-black', { duration: 1.5, opacity: 0 }, '<')
+      .to('#ship-black', { duration: 1.5, opacity: 1, delay: 1.5 })
+      .to('#develop-blue', { duration: 1.5, opacity: 1 }, '<');
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initVercelAnimation);
+  } else {
+    initVercelAnimation();
+  }
+</script>

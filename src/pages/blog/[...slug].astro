@@ -1,20 +1,41 @@
 ---
-import { type CollectionEntry, getCollection, render } from 'astro:content';
-import BlogPost from '../../layouts/BlogPost.astro';
+/**
+ * @file src/pages/blog/[...slug].astro
+ * @description Dynamic catch-all route for Drupal Article nodes (`node:article`).
+ *
+ * Architecture:
+ * - Uses getStaticPaths() to query Drupal 11's JSON:API `/jsonapi/node/article` at build time.
+ * - Generates static HTML pages for every published article under its URL slug.
+ * - Delegates rendering to `ArticleLayout.astro`, which implements the Irulan design system
+ *   using DaisyUI v5 semantic tokens, responsive site header (Logo + Menu + Theme Controller),
+ *   featured image, PhotoSwipe gallery asset, tags, and formatted body content.
+ */
 
+// Import the Irulan ArticleLayout component
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+// Import the Drupal JSON:API client function and Article type definition
+import { getArticles, type Article } from '../../lib/drupal';
+
+/**
+ * Generates static pages for all published Drupal articles during Astro SSG build.
+ * Maps each article's clean slug to the route parameter.
+ */
 export async function getStaticPaths() {
-	const posts = await getCollection('blog');
+	// Fetch all published articles from Drupal via JSON:API
+	const posts = await getArticles();
+
 	return posts.map((post) => ({
-		params: { slug: post.id },
+		params: { slug: post.slug },
 		props: post,
 	}));
 }
-type Props = CollectionEntry<'blog'>;
 
+type Props = Article;
+
+// Retrieve the normalized article passed as a prop from getStaticPaths
 const post = Astro.props;
-const { Content } = await render(post);
 ---
 
-<BlogPost {...post.data}>
-	<Content />
-</BlogPost>
+<!-- Render the article using the dedicated ArticleLayout template -->
+<ArticleLayout article={post} />
+

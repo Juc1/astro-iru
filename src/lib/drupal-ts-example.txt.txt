@@ -1,0 +1,457 @@
+/**
+ * Drupal JSON:API Client and Data Normalization Library
+ * 
+ * Provides utility functions for:
+ * 1. Fetching nodes and collections from the live Drupal 11 backend via JSON:API.
+ * 2. Resolving JSON:API relationships (such as media entities and their associated file entities).
+ * 3. Rewriting Drupal file and image URIs (/sites/default/files/...) to absolute URLs.
+ * 4. Normalizing raw JSON:API payloads into strongly typed, template-friendly Episode objects.
+ */
+
+/**
+ * Base URL of the Drupal backend.
+ * Extracted from environment variables (local .env or Cloudflare Pages build environment).
+ */
+export const DRUPAL_BASE_URL = (
+  import.meta.env.DRUPAL_BASE_URL || 'https://pagesofhistorypodcast.net'
+).replace(/\/+$/, '');
+
+/**
+ * Interface representing a normalized podcast episode for use in Astro templates.
+ */
+export interface PodcastEpisode {
+  id: string;
+  nid: number;
+  title: string;
+  slug: string;
+  created: string;
+  formattedDate: string;
+  audioUrl?: string;
+  descriptionHtml?: string;
+  guestHtml?: string;
+  imageDescription?: string;
+  furtherReadingHtml?: string;
+  featuredImageUrl?: string;
+  guestPhotoUrl?: string;
+}
+
+/**
+ * Interface representing a normalized user comment attached to a podcast episode.
+ */
+export interface EpisodeComment {
+  /** Comment entity UUID from Drupal */
+  id: string;
+  /** Drupal internal numeric comment ID (cid) */
+  cid: number;
+  /** UUID of the parent episode node this comment belongs to */
+  episodeId: string;
+  /** Numeric target NID this comment belongs to */
+  episodeNid?: number;
+  /** Comment subject line or title */
+  subject: string;
+  /** Display name of the author (either anonymous visitor name or registered user name) */
+  authorName: string;
+  /** Publication timestamp in ISO format */
+  created: string;
+  /** Human-readable publication date string for template display (e.g. "October 1, 2026") */
+  formattedDate: string;
+  /** Processed HTML string for the comment body */
+  bodyHtml: string;
+}
+
+/**
+ * Interface representing a Single Directory Component (SDC) placement within a Drupal Canvas page.
+ * Canvas pages serialize their layout as a collection of component instances with parent-child relationships.
+ */
+export interface CanvasComponent {
+  /** Unique instance identifier for this component placement */
+  uuid: string;
+  /** Drupal SDC machine identifier, e.g. "sdc.pagesoh.heading", "sdc.daisyui_sdc.daisy-button", etc. */
+  component_id: string;
+  /** UUID of the parent container component, or null if placed at the root level */
+  parent_uuid: string | null;
+  /** Name of the container slot this component occupies (e.g. "header_slot", "main_slot", "group_slot") */
+  slot: string | null;
+  /** Component input values, props, and styling configuration */
+  inputs: Record<string, any>;
+}
+
+/**
+ * Interface representing a normalized Drupal Canvas Page.
+ * Used to dynamically render complex layouts created in Drupal's Canvas / Experience Builder.
+ */
+export interface CanvasPage {
+  /** Entity UUID from Drupal */
+  id: string;
+  /** Drupal internal numeric entity ID */
+  drupalId: number;
+  /** Administrative page title */
+  title: string;
+  /** Clean URL slug without leading/trailing slashes (e.g. "listen", "all-episodes") */
+  slug: string;
+  /** Publication status (true = published) */
+  status: boolean;
+  /** Optional administrative or page description */
+  description?: string;
+  /** Flattened list of SDC components placed on this page */
+  components: CanvasComponent[];
+}
+
+/**
+ * Helper function to ensure any image or media URL is converted to an absolute URL
+ * pointing to the live Drupal host if it's currently a relative path.
+ * 
+ * @param url - Relative or absolute image URL (e.g. /sites/default/files/image.jpg)
+ * @returns Fully qualified absolute URL (e.g. https://pagesofhistorypodcast.net/sites/default/files/image.jpg)
+ */
+export function resolveDrupalUrl(url: string | undefined | null): string | undefined {
+  if (!url) return undefined;
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return url;
+  }
+  const cleanPath = url.startsWith('/') ? url : `/${url}`;
+  return `${DRUPAL_BASE_URL}${cleanPath}`;
+}
+
+/**
+ * Rewrites any relative image paths found inside Drupal HTML strings (e.g. in body text)
+ * so that src="/sites/default/files/..." points to the Drupal backend host.
+ * 
+ * @param html - Raw HTML string from Drupal formatted text fields
+ * @returns Clean HTML string with absolute image source URLs
+ */
+export function rewriteHtmlImages(html: string | undefined | null): string {
+  if (!html) return '';
+  return html.replace(
+    /src=["'](\/sites\/default\/files\/[^"']+)["']/g,
+    `src="${DRUPAL_BASE_URL}$1"`
+  );
+}
+
+/**
+ * Helper to extract an image URL from Drupal's JSON:API `included` collection.
+ * 
+ * In Drupal:
+ * Node -> relationship to media entity (media--image) -> relationship to file entity (file--file)
+ * 
+ * @param mediaId - The UUID of the media entity referenced by the node
+ * @param included - The raw `included` array from the JSON:API response
+ * @returns Absolute URL of the target file, or undefined if not found
+ */
+function resolveMediaImageUrl(mediaId: string | undefined, included: any[]): string | undefined {
+  if (!mediaId || !Array.isArray(included)) return undefined;
+
+  // 1. Locate the media entity in the included list
+  const mediaItem = included.find(
+    (item) => item.type === 'media--image' && item.id === mediaId
+  );
+  if (!mediaItem || !mediaItem.relationships?.field_media_image?.data?.id) {
+    return undefined;
+  }
+
+  // 2. Locate the associated file entity referenced by the media entity
+  const fileId = mediaItem.relationships.field_media_image.data.id;
+  const fileItem = included.find(
+    (item) => item.type === 'file--file' && item.id === fileId
+  );
+
+  const relativeUrl = fileItem?.attributes?.uri?.url;
+  return resolveDrupalUrl(relativeUrl);
+}
+
+/**
+ * Normalizes a raw Drupal JSON:API podcast_episode node into a clean PodcastEpisode object.
+ * 
+ * @param rawNode - Raw entity object from json.data
+ * @param included - Raw `included` array from the JSON:API response
+ * @returns Strongly typed PodcastEpisode object
+ */
+export function normalizePodcastEpisode(rawNode: any, included: any[] = []): PodcastEpisode {
+  const attrs = rawNode.attributes || {};
+  const rels = rawNode.relationships || {};
+
+  // Extract path alias (slug). Strip leading/trailing slashes for clean Astro routing.
+  const pathAlias = attrs.path?.alias || '';
+  const slug = pathAlias ? pathAlias.replace(/^\/+|\/+$/g, '') : `node-${attrs.drupal_internal__nid}`;
+
+  // Format publication date into human-readable string
+  const createdDate = attrs.created ? new Date(attrs.created) : new Date();
+  const formattedDate = createdDate.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  // Extract featured image and guest photo from included entities
+  const featuredMediaId = rels.field_image?.data?.id;
+  const guestPhotoMediaId = rels.field_guest_photo?.data?.id;
+
+  const featuredImageUrl = resolveMediaImageUrl(featuredMediaId, included);
+  const guestPhotoUrl = resolveMediaImageUrl(guestPhotoMediaId, included);
+
+  // Extract MP3/audio link
+  const audioUrl = attrs.field_mp3_link?.uri || attrs.field_mp3_link?.resolvable_uri;
+
+  return {
+    id: rawNode.id,
+    nid: attrs.drupal_internal__nid,
+    title: (attrs.title || '').trim(),
+    slug,
+    created: attrs.created,
+    formattedDate,
+    audioUrl,
+    descriptionHtml: rewriteHtmlImages(attrs.field_episode_description?.processed || attrs.field_episode_description?.value),
+    guestHtml: rewriteHtmlImages(attrs.field_guest?.processed || attrs.field_guest?.value),
+    imageDescription: attrs.field_image_description,
+    furtherReadingHtml: rewriteHtmlImages(attrs.field_further_reading?.processed || attrs.field_further_reading?.value),
+    featuredImageUrl,
+    guestPhotoUrl,
+  };
+}
+
+/**
+ * Fetches all published podcast episodes from Drupal JSON:API.
+ * Includes media and file relationships for featured images and guest photos.
+ * 
+ * @returns Array of normalized PodcastEpisode items sorted newest first
+ */
+export async function getPodcastEpisodes(): Promise<PodcastEpisode[]> {
+  // Construct JSON:API query URL with necessary includes and sorting
+  const endpoint = `${DRUPAL_BASE_URL}/jsonapi/node/podcast_episode` +
+    `?include=field_image.field_media_image,field_guest_photo.field_media_image` +
+    `&sort=-created`;
+
+  try {
+    const response = await fetch(endpoint, {
+      headers: {
+        'Accept': 'application/vnd.api+json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch episodes from Drupal: ${response.status} ${response.statusText}`);
+    }
+
+    const payload = await response.json();
+    const data = payload.data || [];
+    const included = payload.included || [];
+
+    // Map each raw node into a normalized episode
+    return data.map((rawNode: any) => normalizePodcastEpisode(rawNode, included));
+  } catch (error) {
+    console.error('Error fetching podcast episodes from Drupal JSON:API:', error);
+    return [];
+  }
+}
+
+/**
+ * Normalizes a raw Drupal JSON:API canvas_page entity into a typed CanvasPage object.
+ * 
+ * Handles:
+ * 1. Slug extraction from Drupal's path.alias (or fallback to canvas-{id}).
+ * 2. Parsing and resolving component inputs (preferring inputs_resolved over serialized JSON strings).
+ * 3. Rewriting relative Drupal file paths (/sites/default/files/...) within rich text component inputs.
+ * 
+ * @param rawPage - Raw entity from Drupal's canvas_page JSON:API response
+ * @returns Clean, strongly typed CanvasPage object
+ */
+export function normalizeCanvasPage(rawPage: any): CanvasPage {
+  const attrs = rawPage.attributes || {};
+
+  // Extract path alias (slug). Strip leading and trailing slashes for Astro routing consistency.
+  const rawAlias = attrs.path?.alias || '';
+  const slug = rawAlias ? rawAlias.replace(/^\/+|\/+$/g, '') : `canvas-${attrs.drupal_internal__id}`;
+
+  // Process and normalize the component list
+  const rawComponents: any[] = Array.isArray(attrs.components) ? attrs.components : [];
+  const components: CanvasComponent[] = rawComponents.map((comp) => {
+    // Prefer the pre-resolved inputs object if available from Drupal,
+    // otherwise fallback to parsing the serialized JSON string.
+    let resolvedInputs: Record<string, any> = {};
+    if (comp.inputs_resolved && typeof comp.inputs_resolved === 'object') {
+      resolvedInputs = { ...comp.inputs_resolved };
+    } else if (typeof comp.inputs === 'string') {
+      try {
+        resolvedInputs = JSON.parse(comp.inputs);
+      } catch (err) {
+        console.warn(`Failed to parse inputs JSON for component ${comp.uuid}:`, err);
+      }
+    }
+
+    // Rewrite any inline images found in rich-text input fields (e.g. text blocks)
+    for (const [key, value] of Object.entries(resolvedInputs)) {
+      if (typeof value === 'string' && value.includes('/sites/default/files/')) {
+        resolvedInputs[key] = rewriteHtmlImages(value);
+      }
+    }
+
+    return {
+      uuid: comp.uuid,
+      component_id: comp.component_id,
+      parent_uuid: comp.parent_uuid || null,
+      slot: comp.slot || null,
+      inputs: resolvedInputs,
+    };
+  });
+
+  return {
+    id: rawPage.id,
+    drupalId: attrs.drupal_internal__id,
+    title: (attrs.title || '').trim(),
+    slug,
+    status: Boolean(attrs.status),
+    description: attrs.description || undefined,
+    components,
+  };
+}
+
+/**
+ * Fetches all published Canvas Pages from Drupal JSON:API.
+ * 
+ * Drupal Canvas pages contain Single Directory Component (SDC) layout trees
+ * used for visual page building and landing pages (such as "/listen" and "/all-episodes").
+ * 
+ * @returns Array of normalized CanvasPage items
+ */
+export async function getCanvasPages(): Promise<CanvasPage[]> {
+  // Query JSON:API endpoint for all canvas_page entities
+  const endpoint = `${DRUPAL_BASE_URL}/jsonapi/canvas_page/canvas_page`;
+
+  try {
+    const response = await fetch(endpoint, {
+      headers: {
+        'Accept': 'application/vnd.api+json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch Canvas pages from Drupal: ${response.status} ${response.statusText}`);
+    }
+
+    const payload = await response.json();
+    const data: any[] = payload.data || [];
+
+    // Filter to only include published pages (status === true) and map to normalized CanvasPage
+    return data
+      .filter((rawPage: any) => Boolean(rawPage.attributes?.status))
+      .map(normalizeCanvasPage);
+  } catch (error) {
+    console.error('Error fetching Canvas pages from Drupal JSON:API:', error);
+    return [];
+  }
+}
+
+/**
+ * Fetches a single Canvas Page by its clean URL slug.
+ * 
+ * @param slug - The URL slug (e.g. "listen" or "all-episodes")
+ * @returns The matching CanvasPage, or undefined if not found
+ */
+export async function getCanvasPageBySlug(slug: string): Promise<CanvasPage | undefined> {
+  const pages = await getCanvasPages();
+  const cleanSlug = slug.replace(/^\/+|\/+$/g, '');
+  return pages.find((page) => page.slug === cleanSlug);
+}
+
+/**
+ * Normalizes a raw Drupal JSON:API comment entity into a strongly typed EpisodeComment object.
+ * 
+ * Handles:
+ * 1. Resolving the author display name:
+ *    - Anonymous visitor: uses attributes.name
+ *    - Registered author / host: resolves name from referenced user--user entity in included array
+ *    - Fallback: "Listener"
+ * 2. Date formatting into readable string (e.g. "October 1, 2026").
+ * 3. Rewriting relative image paths in the comment body HTML.
+ * 
+ * @param rawComment - Raw entity from Drupal's comment JSON:API payload
+ * @param included - The raw included array containing referenced user entities
+ * @returns Clean, strongly typed EpisodeComment object
+ */
+export function normalizeComment(rawComment: any, included: any[] = []): EpisodeComment {
+  const attrs = rawComment.attributes || {};
+  const rels = rawComment.relationships || {};
+
+  // Resolve author name (check attributes.name, then fallback to included user entity)
+  let authorName = (attrs.name || '').trim();
+  if ((!authorName || authorName.toLowerCase() === 'null') && rels.uid?.data?.id && Array.isArray(included)) {
+    const authorUser = included.find(
+      (item) => item.type === 'user--user' && item.id === rels.uid.data.id
+    );
+    authorName = authorUser?.attributes?.display_name || authorUser?.attributes?.name || '';
+  }
+  if (!authorName || authorName.toLowerCase() === 'null') {
+    authorName = 'Listener';
+  }
+
+  // Format publication date into human-readable string
+  const createdDate = attrs.created ? new Date(attrs.created) : new Date();
+  const formattedDate = createdDate.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  // Extract parent episode ID reference
+  const episodeId = rels.entity_id?.data?.id || '';
+  const episodeNid = rels.entity_id?.data?.meta?.drupal_internal__target_id;
+
+  // Process comment body HTML and rewrite relative image links
+  const rawBodyHtml = attrs.comment_body?.processed || attrs.comment_body?.value || '';
+  const bodyHtml = rewriteHtmlImages(rawBodyHtml);
+
+  return {
+    id: rawComment.id,
+    cid: attrs.drupal_internal__cid,
+    episodeId,
+    episodeNid,
+    subject: (attrs.subject || '').trim(),
+    authorName,
+    created: attrs.created,
+    formattedDate,
+    bodyHtml,
+  };
+}
+
+/**
+ * Fetches all published comments from Drupal JSON:API.
+ * Includes the author user entity (uid) to display registered host/user names.
+ * 
+ * @returns Array of normalized EpisodeComment objects sorted chronologically
+ */
+export async function getAllEpisodeComments(): Promise<EpisodeComment[]> {
+  const endpoint = `${DRUPAL_BASE_URL}/jsonapi/comment/podcast_comment?include=uid&filter[status]=1&sort=created`;
+
+  try {
+    const response = await fetch(endpoint, {
+      headers: {
+        'Accept': 'application/vnd.api+json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch comments from Drupal: ${response.status} ${response.statusText}`);
+    }
+
+    const payload = await response.json();
+    const data: any[] = payload.data || [];
+    const included: any[] = payload.included || [];
+
+    // Map each raw comment node into a normalized EpisodeComment
+    return data.map((rawComment) => normalizeComment(rawComment, included));
+  } catch (error) {
+    console.error('Error fetching comments from Drupal JSON:API:', error);
+    return [];
+  }
+}
+
+/**
+ * Fetches all published comments attached to a specific episode by its node UUID.
+ * 
+ * @param episodeId - The UUID of the podcast episode node
+ * @returns Array of EpisodeComment objects for this episode
+ */
+export async function getCommentsForEpisode(episodeId: string): Promise<EpisodeComment[]> {
+  const allComments = await getAllEpisodeComments();
+  return allComments.filter((comment) => comment.episodeId === episodeId);
+}

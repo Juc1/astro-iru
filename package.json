@@ -16,6 +16,16 @@
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.4",
     "astro": "^7.4.10",
+    "astro-icon": "^1.2.0",
+    "daisyui-astro": "github:Juc1/daisyui-astro#main",
+    "gsap": "^3.15.1",
+    "juc-astro": "github:Juc1/juc-astro#main",
     "sharp": "^0.35.0"
+  },
+  "devDependencies": {
+    "@iconify-json/ph": "^1.2.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "daisyui": "^5.8.1",
+    "tailwindcss": "^4.3.5"
   }
 }

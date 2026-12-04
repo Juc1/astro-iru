@@ -1,59 +1,56 @@
 ---
+/**
+ * @file index.astro
+ * @description Decoupled Drupal -> Astro Homepage.
+ *
+ * Recreates the Drupal front page layout from the active Irulan theme:
+ * Drupal Template: web/themes/custom/irulan/templates/node/animations/node--92.html.twig
+ *
+ * In Drupal, node--92.html.twig cleanly separates the hero into two components:
+ * 1. irulan:fruit-girl-unified (SVG illustration, typewriter animation, and reactive color wipe)
+ * 2. daisyui_sdc:theme_controller_circles (DaisyUI circular theme switcher, positioned absolute)
+ *
+ * In Astro, this is mapped as:
+ * 1. FruitGirlUnified.astro: Full-width SVG hero positioned absolute top-left via Tailwind.
+ * 2. ThemeControllerCircles.astro: Ported SDC (`daisyui_sdc:theme_controller_circles`)
+ *    from `daisyui-astro`, positioned over the hero and revealed by GSAP.
+ *
+ * Source documentation: md/astro-homepage-implementation.md
+ */
 import BaseHead from '../components/BaseHead.astro';
-import Footer from '../components/Footer.astro';
+import FruitGirlUnified from '../components/FruitGirlUnified.astro';
+import { ThemeControllerCircles } from 'daisyui-astro';
+// Unified decoupled Header component: handles Logo, positioning, and Linkset menu drawer
 import Header from '../components/Header.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="irulan">
 	<head>
 		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
+		<!-- Load Google Fonts for Poppins and Lato to match Drupal theme typography -->
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+			rel="stylesheet"
+		/>
 	</head>
-	<body>
-		<Header />
-		<main>
-			<h1>🧑‍🚀 Hello, Astronaut!</h1>
-			<p>
-				Welcome to the official <a href="https://astro.build/">Astro</a> blog starter template. This
-				template serves as a lightweight, minimally-styled starting point for anyone looking to
-				build a personal website, blog, or portfolio with Astro.
-			</p>
-			<p>
-				This template comes with a few integrations already configured in your{' '}
-				<code>astro.config.mjs</code> file. You can customize your setup with{' '}
-				<a href="https://astro.build/integrations">Astro Integrations</a> to add tools like
-				Tailwind, React, or Vue to your project.
-			</p>
-			<p>Here are a few ideas on how to get started with the template:</p>
-			<ul>
-				<li>
-					Edit this page in <code>src/pages/index.astro</code>
-				</li>
-				<li>
-					Edit the site header items in <code>src/components/Header.astro</code>
-				</li>
-				<li>
-					Add your name to the footer in <code>src/components/Footer.astro</code>
-				</li>
-				<li>
-					Check out the included blog posts in <code>src/content/blog/</code>
-				</li>
-				<li>
-					Customize the blog post page layout in <code>src/layouts/BlogPost.astro</code>
-				</li>
-			</ul>
-			<p>
-				Have fun! If you get stuck, remember to{' '}
-				<a href="https://docs.astro.build/">read the docs</a> or{' '}
-				<a href="https://astro.build/chat">join us on Discord</a> to ask questions.
-			</p>
-			<p>
-				Looking for a blog template with a bit more personality? Check out{' '}
-				<a href="https://github.com/Charca/astro-blog-template">astro-blog-template</a> by{' '}
-				<a href="https://twitter.com/Charca">Maxi Ferreira</a>.
-			</p>
+	<body class="bg-base-100 text-base-content min-h-screen w-full relative overflow-x-hidden m-0 p-0">
+		{/* Unified Decoupled Site Header: on front page, operates in immersive mode */}
+		<Header isFront={true} />
+
+		<main class="relative w-full min-h-screen overflow-hidden p-0 m-0">
+			<!-- SDC 1: Fruit Girl Unified SVG positioned full-width absolute top-left -->
+			<FruitGirlUnified class="absolute top-0 left-0 w-full h-auto block select-none" />
+
+			<!-- SDC 2: Theme Controller Circles (Hidden initially; GSAP fades in after text typing completes) -->
+			<div
+				class="homepage-theme-controller absolute top-[68%] left-[7%] z-50 w-[320px] max-w-[90%] opacity-0 invisible"
+			>
+				<ThemeControllerCircles />
+			</div>
 		</main>
-		<Footer />
 	</body>
 </html>

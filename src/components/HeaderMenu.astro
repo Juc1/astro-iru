@@ -1,0 +1,90 @@
+---
+/**
+ * @file HeaderMenu.astro
+ * @description Decoupled responsive site navigation menu for Irulan.
+ *
+ * Direct port of Drupal template & component pairing:
+ * - Drupal Drawer SDC: `daisyui_sdc:daisy-drawer` (via `daisyui-astro` DaisyDrawer)
+ * - Drupal Menu Template: `web/themes/custom/irulan/templates/navigation/menu--main.html.twig`
+ * - Drupal Header Wiring: `web/themes/custom/irulan/templates/includes/header.html.twig`
+ *
+ * Features:
+ * - Fetches menu links dynamically from Drupal Core's Decoupled Menus Linkset endpoint (`/system/menu/main/linkset`).
+ * - Desktop: Horizontal navigation floating top-right (`md:absolute md:top-5 md:right-0 md:mr-[5%]`).
+ * - Mobile: Pure-CSS slide-over drawer triggered by animated Phosphor hamburger/close button.
+ * - Semantic DaisyUI color inheritance (`text-base-content`, `hover:text-primary`).
+ */
+import { getMainMenu, type MenuItem } from '../lib/drupal';
+import { DaisyDrawer } from 'daisyui-astro';
+
+export interface Props {
+  /**
+   * Whether the current page is an immersive animation or home page.
+   * When true, menu is positioned absolute so hero illustration can occupy full viewport.
+   * Matches Drupal's `is_immersive` flag in `header.html.twig`.
+   */
+  isImmersive?: boolean;
+}
+
+const { isImmersive = true } = Astro.props;
+
+// Fetch live menu items dynamically from Drupal Core Linkset API
+const menuItems: MenuItem[] = await getMainMenu();
+---
+
+<DaisyDrawer
+  id="header-menu-drawer"
+  title="Menu"
+  position="end"
+  button_classes="z-[133] md:hidden cursor-pointer"
+  utility_classes={isImmersive ? '!w-auto !static' : '!w-auto md:flex-1'}
+  show_close_button={false}
+>
+  {/* Slot 1: Desktop Horizontal Navigation */}
+  <div
+    slot="content"
+    class={`desktop-menu hidden md:flex ${
+      isImmersive ? 'md:absolute md:top-5 md:right-0 md:mr-[5%]' : 'md:mr-[5%]'
+    } justify-end`}
+  >
+    <nav class="flex justify-start relative" aria-label="Main navigation">
+      <ul class="flex flex-col gap-1 p-0 md:w-auto md:flex-row" data-level="1">
+        {
+          menuItems.map((item) => (
+            <li
+              class="flex flex-wrap justify-between md:flex-nowrap md:w-auto md:relative md:max-w-[375px] text-base font-medium"
+              data-level="1"
+            >
+              <a
+                href={item.url}
+                class="flex min-h-[44px] shrink-1 grow-1 basis-0 md:basis-auto items-center gap-1 border-b-2 p-2 duration-300 md:min-h-auto border-transparent hover:border-base-content focus:border-base-content xl:px-3 text-base-content hover:text-primary transition-colors no-underline"
+                data-level="1"
+              >
+                {item.title}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+
+  {/* Slot 2: Mobile Slide-Over Drawer Navigation */}
+  <nav slot="drawer_content" class="flex flex-col gap-2" aria-label="Mobile navigation">
+    <ul class="flex flex-col gap-1 p-0 w-full" data-level="1">
+      {
+        menuItems.map((item) => (
+          <li class="flex flex-col w-full text-base font-medium" data-level="1">
+            <a
+              href={item.url}
+              class="flex min-h-[44px] items-center gap-2 p-3 rounded-lg border-b border-base-300/40 text-base-content hover:text-primary hover:bg-base-200 transition-colors no-underline"
+              data-level="1"
+            >
+              {item.title}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</DaisyDrawer>

@@ -1,0 +1,206 @@
+---
+/**
+ * @file src/layouts/ArticleLayout.astro
+ * @description Layout template targeting Drupal 11 'article' content type nodes (`node:article`).
+ *
+ * Architecture & Mapping:
+ * - Mirrors Drupal's `node--article.html.twig` and `page--article.html.twig`.
+ * - In Drupal, an Article entity consists of:
+ *     - Title: `node.label`
+ *     - Publication date: `node.created`
+ *     - Author / taxonomy tags: `field_tags`
+ *     - Featured hero image: `field_image`
+ *     - Optional PhotoSwipe gallery image: `field_my_photoswipe`
+ *     - Rich text body markup: `body.processed` (with Drupal image URLs rewritten for decoupled hosting)
+ *
+ * Design System Compliance:
+ * - Strictly utilizes DaisyUI v5 semantic color tokens (`bg-base-100`, `text-base-content`, `border-base-300`, `text-primary`, `badge-primary`).
+ * - No custom or hardcoded hex color codes in template markup.
+ * - Integrates with Irulan site header: responsive SVG `Logo`, `ThemeControllerCircles`, and `HeaderMenu`.
+ *
+ * Source documentation:
+ * - md/drupal-to-astro-content-progress-tracker.md
+ * - md/astro-implementation-161126.md
+ */
+
+import BaseHead from '../components/BaseHead.astro';
+// Unified decoupled Header component: handles Logo, ThemeControllerCircles, and Linkset menu drawer
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import type { Article } from '../lib/drupal';
+
+// Define layout component props. Supports receiving either a complete normalized `Article`
+// object or discrete fallback props for flexibility across static paths and standalone pages.
+export interface Props {
+	// Full normalized Drupal Article entity from getArticles()
+	article?: Article;
+	// Optional fallback overrides
+	title?: string;
+	description?: string;
+	created?: string;
+	formattedDate?: string;
+	featuredImageUrl?: string;
+	photoswipeImageUrl?: string;
+	tags?: string[];
+	bodyHtml?: string;
+}
+
+// Extract props with fallback priority: discrete prop > article object property > default value
+const {
+	article,
+	title = article?.title ?? 'Untitled Article',
+	description = article?.bodyHtml ? article.bodyHtml.replace(/<[^>]*>/g, '').slice(0, 160).trim() : 'Irulan Media article',
+	created = article?.created ?? new Date().toISOString(),
+	formattedDate = article?.formattedDate ?? new Date(created).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+	featuredImageUrl = article?.featuredImageUrl,
+	photoswipeImageUrl = article?.photoswipeImageUrl,
+	tags = article?.tags ?? [],
+	bodyHtml = article?.bodyHtml ?? '',
+} = Astro.props;
+
+// Meta title formatted for browser tab and SEO
+const pageTitle = `${title} | Irulan Media`;
+---
+
+<!doctype html>
+<html lang="en" data-theme="irulan">
+	<head>
+		<!-- SEO BaseHead with OpenGraph & Twitter metadata -->
+		<BaseHead title={pageTitle} description={description} />
+
+		<!-- Google Fonts for Poppins and Lato to maintain Drupal theme typography -->
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+			rel="stylesheet"
+		/>
+	</head>
+
+	<body class="bg-base-100 text-base-content min-h-screen w-full relative overflow-x-hidden m-0 p-0 flex flex-col justify-between">
+		{/* Standardized Decoupled Site Header Component */}
+		<Header isFront={false} />
+
+		<!-- Main Article Content Container -->
+		<main class="w-full max-w-4xl mx-auto px-4 md:px-8 py-6 md:py-10 flex-grow">
+			<!-- Breadcrumb trail for navigation context -->
+			<nav class="breadcrumbs text-sm mb-6 text-base-content/70" aria-label="Breadcrumbs">
+				<ul class="flex flex-wrap items-center gap-2">
+					<li><a href="/" class="hover:text-primary transition-colors">Home</a></li>
+					<li class="before:content-['/'] before:mr-2"><a href="/blog" class="hover:text-primary transition-colors">Blog</a></li>
+					<li class="before:content-['/'] before:mr-2 text-base-content font-medium truncate max-w-[250px] md:max-w-md" aria-current="page">
+						{title}
+					</li>
+				</ul>
+			</nav>
+
+			<!-- Article root element with schema.org semantic markup -->
+			<article class="w-full" itemscope itemtype="https://schema.org/BlogPosting">
+				<!-- Article Header: Title, metadata, and taxonomy tags -->
+				<header class="mb-8 border-b border-base-300 pb-6">
+					<!-- Main article heading -->
+					<h1 class="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-base-content mb-4 leading-tight" itemprop="headline">
+						{title}
+					</h1>
+
+					<!-- Publishing metadata bar (Date + Tags) -->
+					<div class="flex flex-wrap items-center justify-between gap-4 text-sm text-base-content/70">
+						<!-- Publication Date -->
+						<div class="flex items-center gap-2">
+							<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+							</svg>
+							<time datetime={created} itemprop="datePublished">
+								{formattedDate}
+							</time>
+						</div>
+
+						<!-- Taxonomy Tags (field_tags from Drupal) -->
+						{tags.length > 0 && (
+							<div class="flex flex-wrap items-center gap-2">
+								{tags.map((tag) => (
+									<span class="badge badge-outline badge-primary text-xs">
+										#{tag}
+									</span>
+								))}
+							</div>
+						)}
+					</div>
+				</header>
+
+				<!-- Featured Image (Drupal field_image) -->
+				{featuredImageUrl && (
+					<figure class="my-8 overflow-hidden rounded-2xl shadow-lg border border-base-300 bg-base-200">
+						<img
+							src={featuredImageUrl}
+							alt={title}
+							class="w-full h-auto object-cover max-h-[500px]"
+							loading="eager"
+							itemprop="image"
+						/>
+					</figure>
+				)}
+
+				<!-- PhotoSwipe Image Gallery / Secondary Media (Drupal field_my_photoswipe) -->
+				{photoswipeImageUrl && (
+					<figure class="my-8 overflow-hidden rounded-2xl border border-base-300 bg-base-200 p-2">
+						<div class="text-xs uppercase tracking-wider font-semibold text-base-content/60 mb-2 px-2">
+							Gallery Image (PhotoSwipe)
+						</div>
+						<a
+							href={photoswipeImageUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="block group relative overflow-hidden rounded-xl"
+							title="Click to view full size image"
+						>
+							<img
+								src={photoswipeImageUrl}
+								alt={`Gallery asset for ${title}`}
+								class="w-full h-auto object-cover max-h-[420px] transition-transform duration-300 group-hover:scale-[1.02]"
+								loading="lazy"
+							/>
+							<div class="absolute inset-0 bg-base-content/10 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+								<span class="badge badge-neutral shadow-md">Click to view full image</span>
+							</div>
+						</a>
+					</figure>
+				)}
+
+				<!--
+					Rich Text Body Content:
+					Renders the HTML body filtered and processed by Drupal text formatters.
+					Utilizes DaisyUI typography prose styles configured with semantic base content tokens.
+				-->
+				{bodyHtml ? (
+					<div
+						class="prose max-w-none text-base-content prose-headings:text-base-content prose-headings:font-bold prose-p:text-base-content/90 prose-p:leading-relaxed prose-a:text-primary prose-a:underline hover:prose-a:opacity-80 prose-strong:text-base-content prose-code:bg-base-200 prose-code:text-base-content prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-pre:bg-base-300 prose-pre:text-base-content prose-img:rounded-xl prose-img:shadow-md border-t border-base-300 pt-8"
+						set:html={bodyHtml}
+						itemprop="articleBody"
+					/>
+				) : (
+					/* Slot fallback for custom or markdown child components */
+					<div class="prose max-w-none text-base-content border-t border-base-300 pt-8">
+						<slot />
+					</div>
+				)}
+
+				<!-- Article Footer: Back navigation -->
+				<footer class="mt-12 pt-8 border-t border-base-300 flex flex-wrap justify-between items-center gap-4">
+					<a href="/blog" class="btn btn-outline btn-primary btn-sm gap-2">
+						<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+						</svg>
+						Back to all articles
+					</a>
+					<a href="#" class="btn btn-ghost btn-sm text-base-content/70 hover:text-base-content">
+						Back to top &uarr;
+					</a>
+				</footer>
+			</article>
+		</main>
+
+		{/* Standardized Decoupled Site Footer Component */}
+		<Footer />
+	</body>
+</html>

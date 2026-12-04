@@ -1,77 +1,309 @@
 /*
-  The CSS in this style tag is based off of Bear Blog's default CSS.
-  https://github.com/HermanMartinus/bearblog/blob/297026a877bc2ab2b3bdfbd6b9f7961c350917dd/templates/styles/blog/default.css
-  License MIT: https://github.com/HermanMartinus/bearblog/blob/master/LICENSE.md
+ * Tailwind CSS v4 and DaisyUI v5 integration
+ * Enables utility classes and theme tokens for Astro components.
  */
+@import "tailwindcss";
+@plugin "daisyui";
 
+/*
+ * Custom DaisyUI v5 theme palettes ported from Drupal theme irulan (web/themes/custom/irulan/src/themes/)
+ */
+@import "./themes/orange.pcss.css";
+@import "./themes/pink.pcss.css";
+@import "./themes/purple.pcss.css";
+@import "./themes/coffee.pcss.css";
+@import "./themes/aqua.pcss.css";
+@import "./themes/lemonade.pcss.css";
+@import "./themes/valentine.pcss.css";
+@import "./themes/dark.pcss.css";
+
+/*
+ * Explicitly tell Tailwind v4 to scan local component library sources
+ * so utility classes like btn, btn-primary, flex, text-*, etc. are never purged.
+ */
+@source "../../../daisyui-astro/src/**/*.{astro,ts}";
+@source "../../../juc-astro/src/**/*.{astro,ts}";
+
+/**
+ * ==============================================================================
+ * DRUPAL IRULAN THEME PARITY: FONT & DESIGN TOKEN DEFINITIONS
+ * ==============================================================================
+ * Ported directly from Drupal theme Irulan:
+ * - web/themes/custom/irulan/src/theme.css
+ * - web/themes/custom/irulan/src/main.css
+ *
+ * Sets the default font families, border radii, and box shadow tokens to align
+ * with Drupal 11's active theme architecture.
+ */
 :root {
-	--accent: #2337ff;
-	--accent-dark: #000d8a;
-	--black: 15, 18, 25;
-	--gray: 96, 115, 159;
-	--gray-light: 229, 233, 240;
-	--gray-dark: 34, 41, 57;
-	--gray-gradient: rgba(var(--gray-light), 50%), #fff;
-	--box-shadow:
-		0 2px 6px rgba(var(--gray), 25%), 0 8px 24px rgba(var(--gray), 33%),
-		0 16px 32px rgba(var(--gray), 33%);
+	/* Font family stacks: Poppins is the primary sans-serif face for Irulan */
+	--font-sans: "Poppins", "Helvetica Neue", Arial, Helvetica, sans-serif;
+	--font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+	--font-mono: "Fira Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
+
+	/* Border radius token */
+	--radius: 0.5rem;
+
+	/* Box shadow token scale ported from Drupal irulan theme */
+	--shadow-x: 0;
+	--shadow-y: 1px;
+	--shadow-blur: 3px;
+	--shadow-spread: 0px;
+	--shadow-opacity: 0.1;
+	--shadow-color: oklch(0 0 0);
+	--shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+	--shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+	--shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+	--shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+	--shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 2px 4px -1px hsl(0 0% 0% / 0.1);
+	--shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
+	--shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
+	--shadow-2xl: 0 25px 50px -12px hsl(0 0% 0% / 0.25);
 }
-body {
-	font-family: var(--font-atkinson);
-	margin: 0;
-	padding: 0;
-	text-align: left;
-	background: linear-gradient(var(--gray-gradient)) no-repeat;
-	background-size: 100% 600px;
-	word-wrap: break-word;
-	overflow-wrap: break-word;
-	color: rgb(var(--gray-dark));
-	font-size: 20px;
-	line-height: 1.7;
+
+/**
+ * Map CSS custom properties into Tailwind v4 theme namespace
+ */
+@theme inline {
+	--font-sans: var(--font-sans);
+	--font-mono: var(--font-mono);
+	--font-serif: var(--font-serif);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+
+	--shadow-2xs: var(--shadow-2xs);
+	--shadow-xs: var(--shadow-xs);
+	--shadow-sm: var(--shadow-sm);
+	--shadow: var(--shadow);
+	--shadow-md: var(--shadow-md);
+	--shadow-lg: var(--shadow-lg);
+	--shadow-xl: var(--shadow-xl);
+	--shadow-2xl: var(--shadow-2xl);
 }
-main {
-	width: 720px;
-	max-width: calc(100% - 2em);
-	margin: auto;
-	padding: 3em 1em;
+
+/**
+ * ==============================================================================
+ * DRUPAL IRULAN THEME PARITY: TAILWIND V4 CUSTOM TYPOGRAPHY SCALE
+ * ==============================================================================
+ * Ported from web/themes/custom/irulan/src/main.css (lines 44-94).
+ *
+ * In Drupal Irulan, the Tailwind typography utilities are significantly larger
+ * than Tailwind's standard defaults:
+ * - text-base is 1.5rem (24px) instead of 1rem (16px)
+ * - text-sm is 1.25rem (20px) instead of 0.875rem (14px)
+ * - text-xs is 1.125rem (18px) instead of 0.75rem (12px)
+ * - text-lg is 1.625rem (26px) instead of 1.125rem (18px)
+ * - text-xl is 1.75rem (28px) instead of 1.25rem (20px)
+ * - text-2xl is 2rem (32px) instead of 1.5rem (24px)
+ * - text-3xl is 2.5rem (40px) instead of 1.875rem (30px)
+ * - text-4xl is 2.5rem (40px) instead of 2.25rem (36px)
+ * - text-5xl is 3rem (48px)
+ * - text-6xl is 3.75rem (60px)
+ * - text-7xl is 4.5rem (72px)
+ * - text-8xl is 6rem (96px)
+ * - text-9xl is 7.5rem (120px)
+ *
+ * This ensures that components like HeaderMenu, DaisyHero, article pages,
+ * and cards have identical font sizing and line heights to the Drupal original.
+ */
+@theme {
+	--text-9xl: 7.5rem; /* 120px */
+	--text-9xl--line-height: 1; /* 120px */
+
+	--text-8xl: 6rem; /* 96px */
+	--text-8xl--line-height: 1; /* 96px */
+
+	--text-7xl: 4.5rem; /* 72px */
+	--text-7xl--line-height: 1; /* 72px */
+
+	--text-6xl: 3.75rem; /* 60px */
+	--text-6xl--line-height: 1; /* 60px */
+
+	--text-5xl: 3rem; /* 48px */
+	--text-5xl--line-height: 1.083333; /* 52px */
+
+	--text-4xl: 2.5rem; /* 40px */
+	--text-4xl--line-height: 1.2; /* 48px */
+
+	--text-3xl: 2.5rem; /* 40px */
+	--text-3xl--line-height: 1.3; /* 52px */
+
+	--text-2xl: 2rem; /* 32px */
+	--text-2xl--line-height: 1.375; /* 44px */
+
+	--text-xl: 1.75rem; /* 28px */
+	--text-xl--line-height: 1.4; /* 39px */
+
+	--text-lg: 1.625rem; /* 26px */
+	--text-lg--line-height: 1.45; /* 38px */
+
+	--text-base: 1.5rem; /* 24px */
+	--text-base--line-height: 1.5; /* 36px */
+
+	--text-md: var(--text-base);
+	--text-md--line-height: var(--text-base--line-height);
+
+	--text-sm: 1.25rem; /* 20px */
+	--text-sm--line-height: 1.5; /* 30px */
+
+	--text-xs: 1.125rem; /* 18px */
+	--text-xs--line-height: 1.5; /* 27px */
+
+	--font-weight-light: 300;
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
+
+	--spacing: 4px;
 }
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-	margin: 0 0 0.5rem 0;
-	color: rgb(var(--black));
-	line-height: 1.2;
+
+/**
+ * ==============================================================================
+ * BASE HTML ELEMENT DEFAULTS (DRUPAL IRULAN LAYER BASE)
+ * ==============================================================================
+ * Replaces legacy hardcoded Bear Blog font-size rules (which forced font-size: 20px)
+ * with Drupal Irulan's native semantic styles and responsive heading scale.
+ */
+@layer base {
+	body {
+		@apply bg-base-100 font-normal text-base-content antialiased;
+		font-family: var(--font-sans);
+		margin: 0;
+		padding: 0;
+		text-align: left;
+		word-wrap: break-word;
+		overflow-wrap: break-word;
+	}
+
+	p {
+		@apply mb-4;
+	}
+
+	ul,
+	ol {
+		@apply list-disc ps-5;
+	}
+
+	/* Base heading typography matching Drupal Irulan theme */
+	h1 {
+		@apply text-5xl md:text-6xl lg:text-7xl font-bold;
+		margin: 0 0 0.5rem 0;
+		line-height: 1.2;
+	}
+
+	h2 {
+		@apply text-3xl md:text-4xl lg:text-5xl font-bold;
+		margin: 0 0 0.5rem 0;
+		line-height: 1.2;
+	}
+
+	h3 {
+		@apply text-2xl md:text-3xl font-bold;
+		margin: 0 0 0.5rem 0;
+		line-height: 1.2;
+	}
+
+	h4 {
+		@apply text-xl md:text-2xl font-semibold;
+		margin: 0 0 0.5rem 0;
+		line-height: 1.2;
+	}
+
+	h5 {
+		@apply text-lg md:text-xl font-medium;
+		margin: 0 0 0.5rem 0;
+		line-height: 1.2;
+	}
+
+	h6 {
+		@apply text-base md:text-lg font-medium;
+		margin: 0 0 0.5rem 0;
+		line-height: 1.2;
+	}
+
+	code,
+	pre {
+		@apply font-mono text-sm text-inherit;
+	}
+
+	small {
+		@apply text-sm text-inherit;
+	}
+
+	strong,
+	b {
+		@apply font-semibold text-inherit;
+	}
+
+	em,
+	i {
+		@apply text-inherit italic;
+		font-family: inherit;
+	}
+
+	hr {
+		@apply my-4 border-t border-base-300;
+	}
+
+	table,
+	th,
+	td {
+		@apply text-base text-inherit lg:text-lg 2xl:text-xl;
+	}
+
+	/* Drupal DaisyUI menu sizing parity */
+	.menu {
+		font-size: 1.5rem;
+	}
 }
-h1 {
-	font-size: 3.052em;
-}
-h2 {
-	font-size: 2.441em;
-}
-h3 {
-	font-size: 1.953em;
-}
-h4 {
-	font-size: 1.563em;
-}
-h5 {
-	font-size: 1.25em;
-}
-strong,
-b {
-	font-weight: 700;
-}
-a {
-	color: var(--accent);
-}
-a:hover {
-	color: var(--accent);
-}
-p {
-	margin-bottom: 1em;
+
+/**
+ * ==============================================================================
+ * DRUPAL IRULAN UTILITIES
+ * ==============================================================================
+ * Responsive heading utility classes ported from web/themes/custom/irulan/src/main.css
+ */
+@layer utilities {
+	.heading-responsive-8xl {
+		@apply text-6xl md:text-7xl xl:text-8xl;
+	}
+
+	.heading-responsive-7xl {
+		@apply text-5xl md:text-6xl xl:text-7xl;
+	}
+
+	.heading-responsive-6xl {
+		@apply text-4xl md:text-5xl xl:text-6xl; /* H1 */
+	}
+
+	.heading-responsive-5xl {
+		@apply text-3xl md:text-4xl xl:text-5xl;
+	}
+
+	.heading-responsive-4xl {
+		@apply text-3xl xl:text-4xl; /* H2 */
+	}
+
+	.heading-responsive-3xl {
+		@apply text-2xl xl:text-3xl; /* H3 */
+	}
+
+	.heading-responsive-2xl {
+		@apply text-xl md:text-2xl; /* H4 */
+	}
+
+	.heading-responsive-xl {
+		@apply text-lg md:text-xl; /* H5 */
+	}
+
+	.font-poppins,
+	.font-cormorant {
+		font-family: "Poppins", sans-serif;
+	}
 }
 .prose p {
 	margin-bottom: 2em;
@@ -113,14 +345,10 @@ hr {
 	border: none;
 	border-top: 1px solid rgb(var(--gray-light));
 }
-@media (max-width: 720px) {
-	body {
-		font-size: 18px;
-	}
-	main {
-		padding: 1em;
-	}
-}
+/*
+ * Note: Removed legacy Bear Blog `@media (max-width: 720px) { body { font-size: 18px; } main { padding: 1em; } }`
+ * to prevent conflicting with Irulan's responsive Tailwind typography and container layouts.
+ */
 
 .sr-only {
 	border: 0;

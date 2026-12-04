@@ -1,0 +1,161 @@
+---
+/**
+ * @file src/pages/animations/index.astro
+ * @description Decoupled Drupal -> Astro Animations Listing Page (`/animations`).
+ *
+ * Architecture & Mapping:
+ * - Recreates the Drupal `/animations` page:
+ *   - In Drupal, `/animations` is a Canvas page (`canvas_page: 4`) rendering View `animations:block_2`.
+ *   - The View displays published `node:animation` entities in a responsive 3-column grid.
+ *   - Each item renders its thumbnail image (or dynamic artwork badge), title, category tag,
+ *     and links to `/animations/{slug}`.
+ * - In Astro, this page queries Drupal Core via `getAnimations()` from `/lib/drupal.ts`
+ *   and renders a modern, responsive DaisyUI v5 card grid.
+ *
+ * Design System Compliance:
+ * - Strictly utilizes DaisyUI v5 semantic tokens (`bg-base-100`, `bg-base-200`, `text-base-content`, `border-base-300`, `text-primary`).
+ * - Incorporates standardized site Header (`Header.astro`) and Footer (`Footer.astro`).
+ *
+ * Source documentation:
+ * - md/drupal-to-astro-progress-tracker.md
+ */
+
+import BaseHead from '../../components/BaseHead.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import { getAnimations, type AnimationItem } from '../../lib/drupal';
+
+// Fetch all published animation nodes from Drupal JSON:API backend
+const animations: AnimationItem[] = await getAnimations();
+
+// Page metadata
+const pageTitle = 'Animations & Motion Art | Irulan Media';
+const pageDescription = 'Explore bespoke SVG vector animations, typographic motion, and GSAP timelines decoupled from Drupal 11 SDCs into Astro.';
+
+/**
+ * Extracts a concise plain-text excerpt from rich body HTML.
+ */
+function getExcerpt(html: string, maxLength = 120): string {
+  if (!html) return '';
+  const text = html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  return text.length > maxLength ? `${text.slice(0, maxLength).trim()}...` : text;
+}
+---
+
+<!doctype html>
+<html lang="en" data-theme="irulan">
+  <head>
+    <BaseHead title={pageTitle} description={pageDescription} />
+    <!-- Fonts preconnect -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+
+  <body class="bg-base-100 text-base-content min-h-screen w-full relative overflow-x-hidden m-0 p-0 flex flex-col justify-between">
+    {/* Standardized Decoupled Site Header */}
+    <Header isFront={false} />
+
+    <!-- Main Animations Grid Container -->
+    <main class="w-full max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12 flex-grow">
+      <!-- Page Heading Section (Canvas Page 4 Parity) -->
+      <div class="mb-10 text-center md:text-left border-b border-base-300 pb-6">
+        <h1 class="text-4xl md:text-5xl font-bold tracking-tight text-base-content">
+          Animations
+        </h1>
+        <p class="mt-2 text-lg text-base-content/70 max-w-2xl">
+          {pageDescription}
+        </p>
+      </div>
+
+      <!--
+        Animations Grid:
+        Responsive 3-column layout matching Drupal Views block_2:
+        - 1 column on mobile (< 768px)
+        - 2 columns on tablets (768px - 1024px)
+        - 3 columns on desktop (>= 1024px)
+      -->
+      {animations.length > 0 ? (
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+          {animations.map((item) => (
+            <article class="card bg-base-200 border border-base-300 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between rounded-2xl overflow-hidden group">
+              <!-- Card Media / Preview Thumbnail -->
+              <a href={`/animations/${item.slug}`} class="block overflow-hidden aspect-[3/2] bg-base-300 relative">
+                {item.thumbnailUrl ? (
+                  <img
+                    src={item.thumbnailUrl}
+                    alt={item.thumbnailAlt || item.title}
+                    class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div class="w-full h-full flex flex-col items-center justify-center p-6 bg-gradient-to-br from-base-200 to-base-300 text-base-content/60 group-hover:text-primary transition-colors">
+                    {/* Stylized vector icon placeholder when no thumbnail image is uploaded */}
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mb-2 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    <span class="text-xs uppercase tracking-wider font-semibold">Motion SDC</span>
+                  </div>
+                )}
+
+                {/* Optional category badge overlay */}
+                {item.category && (
+                  <span class="absolute top-3 left-3 badge badge-primary shadow-sm text-xs font-medium">
+                    {item.category.name}
+                  </span>
+                )}
+              </a>
+
+              <!-- Card Body Content -->
+              <div class="card-body p-6 flex flex-col flex-grow justify-between">
+                <div>
+                  <div class="flex items-center justify-between text-xs text-base-content/60 mb-2">
+                    {item.formattedDate && <time>{item.formattedDate}</time>}
+                    {item.theme && item.theme !== 'irulan' && (
+                      <span class="badge badge-outline badge-xs uppercase font-mono">{item.theme}</span>
+                    )}
+                  </div>
+
+                  <h2 class="card-title text-xl font-bold text-base-content group-hover:text-primary transition-colors">
+                    <a href={`/animations/${item.slug}`}>
+                      {item.title}
+                    </a>
+                  </h2>
+
+                  {item.bodyHtml && (
+                    <p class="mt-2 text-sm text-base-content/70 leading-relaxed">
+                      {getExcerpt(item.bodyHtml, 110)}
+                    </p>
+                  )}
+                </div>
+
+                <!-- Action Button Link -->
+                <div class="card-actions justify-end mt-6 pt-4 border-t border-base-300/60">
+                  <a
+                    href={`/animations/${item.slug}`}
+                    class="btn btn-sm btn-outline btn-primary gap-1 group-hover:btn-primary"
+                  >
+                    View Animation
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                    </svg>
+                  </a>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div class="text-center py-16 bg-base-200 rounded-2xl border border-base-300">
+          <p class="text-lg text-base-content/70">No animations found in Drupal JSON:API backend.</p>
+        </div>
+      )}
+    </main>
+
+    {/* Standardized Decoupled Site Footer */}
+    <Footer />
+  </body>
+</html>

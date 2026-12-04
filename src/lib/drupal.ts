@@ -79,11 +79,14 @@
 
 /**
  * Base URL of the Drupal 11 backend.
- * Reads from `.env` in development or deployment platform environment variables in production.
+ * Reads from `.env` in local development (`DRUPAL_BASE_URL=http://irulan.ddev.site`)
+ * or Cloudflare environment variables in production. Falls back to the live
+ * Cloudways Drupal site (`https://irulan.media`) so cloud builds work even if
+ * `DRUPAL_BASE_URL` is not explicitly set.
  * Strips any trailing slashes to prevent double-slash path errors.
  */
 export const DRUPAL_BASE_URL: string = (
-  import.meta.env.DRUPAL_BASE_URL || 'https://irulan.ddev.site'
+  import.meta.env.DRUPAL_BASE_URL || 'https://irulan.media'
 ).replace(/\/+$/, '');
 
 // =============================================================================

@@ -10,10 +10,18 @@ import tailwindcss from '@tailwindcss/vite';
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://example.com',
-	// Allow Astro's <Image /> component to optimize remote images served from the local Drupal DDEV host.
+	// Live Cloudflare Workers Static Assets URL (used for canonical links, sitemap-index.xml, and rss.xml).
+	site: 'https://astro-iru.jr5689.workers.dev',
+	// Allow Astro's <Image /> component to optimize remote images served from:
+	// - Local DDEV Drupal host (development)
+	// - Live Cloudways Drupal host (`https://irulan.media`)
+	// - Cloudflare R2 public bucket domain (media assets served via Drupal s3fs)
 	image: {
-		domains: ['irulan.ddev.site'],
+		domains: [
+			'irulan.ddev.site',
+			'irulan.media',
+			'pub-77f9ec105dd5452b869b5d4032580132.r2.dev',
+		],
 	},
 	// Integrations configured for MDX, Sitemap, and Phosphor/Iconify SVG icons
 	integrations: [

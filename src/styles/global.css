@@ -18,11 +18,19 @@
 @import "./themes/dark.pcss.css";
 
 /*
- * Explicitly tell Tailwind v4 to scan local component library sources
- * so utility classes like btn, btn-primary, flex, text-*, etc. are never purged.
+ * Explicitly tell Tailwind v4 to scan our installed component library packages
+ * inside `node_modules/` (Tailwind CSS v4 ignores `node_modules` by default).
+ *
+ * Why `../../node_modules/...` instead of `../../../daisyui-astro/...`:
+ * - On Cloudflare (and any CI/CD container), sibling folders outside `astro/`
+ *   do not exist; `npm install` installs `daisyui-astro` and `juc-astro` into
+ *   `astro/node_modules/`.
+ * - Without scanning `node_modules/daisyui-astro/src` and `node_modules/juc-astro/src`,
+ *   Tailwind v4 purges `.drawer-side`, `.drawer-toggle`, `.drawer-content`,
+ *   `.hero-content`, `lg:flex-row`, and `lg:basis-1/2` on remote builds.
  */
-@source "../../../daisyui-astro/src/**/*.{astro,ts}";
-@source "../../../juc-astro/src/**/*.{astro,ts}";
+@source "../../node_modules/daisyui-astro/src";
+@source "../../node_modules/juc-astro/src";
 
 /**
  * ==============================================================================

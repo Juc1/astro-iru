@@ -921,3 +921,315 @@ export async function getServicesSections(): Promise<ServiceSection[]> {
 
   return sections.length > 0 ? sections : FALLBACK_SERVICES_SECTIONS;
 }
+
+// =============================================================================
+// 7. GENERIC DRUPAL CANVAS PAGES & COMPONENT TREE NORMALIZER
+// =============================================================================
+
+/**
+ * Raw component entry inside Drupal Canvas JSON:API `attributes.components[]`.
+ *
+ * Drupal stores a Canvas page's layout as a flat array of component instances,
+ * where nesting is expressed via `parent_uuid` and `slot`.
+ */
+export interface RawCanvasComponent {
+  /** Unique UUID of this component instance within the Canvas page. */
+  uuid: string;
+  /** Parent component UUID, or `null` if this component sits at the root level. */
+  parent_uuid: string | null;
+  /** Named slot on the parent component (e.g. `content`, `group_slot`, `header_slot`), or `null` at root. */
+  slot: string | null;
+  /**
+   * Full Drupal component plugin ID.
+   * Examples:
+   *  - `sdc.daisyui_sdc.daisy-hero-with-figure-slots`
+   *  - `sdc.juc_sdc.group`
+   *  - `sdc.sdc_animation_lottie.lottie-player`
+   *  - `block.webform_block`
+   */
+  component_id: string;
+  /** Drupal Canvas component schema version hash. */
+  component_version?: string;
+  /** JSON-encoded raw inputs stored by Drupal Canvas (fallback if `inputs_resolved` is absent). */
+  inputs?: string | Record<string, any>;
+  /** Resolved inputs with expanded media URLs/dimensions and processed text values. */
+  inputs_resolved?: Record<string, any>;
+  /** Optional custom editor label assigned inside Drupal Canvas. */
+  label?: string | null;
+}
+
+/**
+ * Normalized recursive tree node representing a single Drupal Canvas component
+ * and all of its nested slot children.
+ */
+export interface CanvasComponentNode {
+  /** Unique UUID of this component instance. */
+  uuid: string;
+  /** Full Drupal plugin ID (e.g. `sdc.juc_sdc.heading`, `sdc.daisyui_sdc.daisy-divider`). */
+  componentId: string;
+  /** Parent UUID, or `null` for top-level root components. */
+  parentUuid: string | null;
+  /** Drupal slot name on the parent component, or `null` for root components. */
+  slot: string | null;
+  /** Optional human-readable label set in Drupal Canvas. */
+  label?: string | null;
+  /** Normalized input props ready to be mapped to an Astro component. */
+  inputs: Record<string, any>;
+  /**
+   * Direct child component nodes grouped by their Drupal slot name.
+   * Example: `{ content: [nodeA, nodeB], actions: [nodeC] }`.
+   * Children without an explicit slot name are placed under `'default'`.
+   */
+  childrenBySlot: Record<string, CanvasComponentNode[]>;
+}
+
+/**
+ * Normalized Drupal Canvas Page entity (`canvas_page--canvas_page`).
+ * Used by the root wildcard route `src/pages/[...slug].astro` to dynamically
+ * generate static pages for any published Canvas page created in Drupal.
+ */
+export interface CanvasPage {
+  /** Drupal entity UUID. */
+  id: string;
+  /** Drupal integer Canvas page ID (`drupal_internal__id`). */
+  internalId: number;
+  /** Page title shown in `<title>` and metadata. */
+  title: string;
+  /** Optional meta description from Drupal Canvas page settings. */
+  description: string;
+  /** Clean route slug without leading or trailing slashes (e.g. `sdc-animation-test`). */
+  slug: string;
+  /** Original Drupal path alias including leading slash (e.g. `/sdc-animation-test`). */
+  pathAlias: string;
+  /** ISO creation timestamp. */
+  created: string;
+  /** ISO last-updated timestamp. */
+  changed: string;
+  /** Ordered list of root-level Canvas component nodes (each recursively containing its children). */
+  tree: CanvasComponentNode[];
+}
+
+/**
+ * Normalizes a single prop value coming from Drupal Canvas `inputs_resolved`.
+ *
+ * Handles common Drupal JSON:API value shapes:
+ * - Rich text objects `{ value: "<p>...</p>", format: "canvas_html_block" }` -> rewritten HTML string.
+ * - Media image objects `{ src: "/sites/default/files/...", alt, width, height }` -> resolved absolute `src`.
+ * - Plain HTML strings containing `/sites/default/files/...` -> rewritten absolute URLs.
+ * - Nested arrays/objects -> recursively normalized.
+ *
+ * @param value - Raw value from `inputs_resolved`
+ * @returns Normalized value safe for Astro component props
+ */
+export function normalizeCanvasInputValue(value: any): any {
+  if (value === null || value === undefined) {
+    return value;
+  }
+
+  // Rewrite any embedded Drupal file image URLs inside plain strings / HTML markup
+  if (typeof value === 'string') {
+    return rewriteHtmlImages(value);
+  }
+
+  // Recursively normalize arrays (e.g. list items or multi-value fields)
+  if (Array.isArray(value)) {
+    return value.map((entry) => normalizeCanvasInputValue(entry));
+  }
+
+  if (typeof value === 'object') {
+    // Case 1: Drupal formatted text object (`{ value: "<p>...</p>", format: "..." }`)
+    if (typeof value.value === 'string' && ('format' in value || Object.keys(value).length === 1)) {
+      return rewriteHtmlImages(value.value);
+    }
+
+    // Case 2: Drupal Canvas resolved image/media object (`{ src: "/sites/default/files/...", alt, width, height }`)
+    if (typeof value.src === 'string') {
+      // Strip Drupal Canvas responsive image query strings (e.g. `?alternateWidths=...`)
+      // so the direct file URL loads cleanly on decoupled frontends.
+      const cleanSrc = value.src.split('?')[0];
+      return {
+        ...value,
+        src: resolveDrupalUrl(cleanSrc) || value.src,
+      };
+    }
+
+    // Case 3: Generic nested object — normalize each property
+    const normalizedObj: Record<string, any> = {};
+    for (const [key, nestedVal] of Object.entries(value)) {
+      normalizedObj[key] = normalizeCanvasInputValue(nestedVal);
+    }
+    return normalizedObj;
+  }
+
+  return value;
+}
+
+/**
+ * Extracts and normalizes all input props from a raw Drupal Canvas component entry.
+ * Prefers `inputs_resolved` (which has media URLs and dynamic values resolved by Drupal),
+ * and falls back to parsing the JSON-encoded `inputs` string when needed.
+ *
+ * @param raw - Raw component entry from JSON:API `attributes.components[]`
+ * @returns Plain key/value map of normalized component props
+ */
+export function normalizeCanvasComponentInputs(raw: RawCanvasComponent): Record<string, any> {
+  let sourceInputs: Record<string, any> = {};
+
+  if (raw.inputs_resolved && typeof raw.inputs_resolved === 'object' && !Array.isArray(raw.inputs_resolved)) {
+    sourceInputs = raw.inputs_resolved;
+  } else if (typeof raw.inputs === 'string' && raw.inputs.trim().length > 0) {
+    try {
+      const parsed = JSON.parse(raw.inputs);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        sourceInputs = parsed;
+      }
+    } catch (err) {
+      console.warn(`[Drupal Canvas Warning] Failed to parse raw inputs JSON for component ${raw.uuid}:`, err);
+    }
+  } else if (raw.inputs && typeof raw.inputs === 'object' && !Array.isArray(raw.inputs)) {
+    sourceInputs = raw.inputs;
+  }
+
+  const normalized: Record<string, any> = {};
+  for (const [key, val] of Object.entries(sourceInputs)) {
+    normalized[key] = normalizeCanvasInputValue(val);
+  }
+  return normalized;
+}
+
+/**
+ * Reconstructs a hierarchical component tree from Drupal Canvas's flat `components[]` array.
+ *
+ * Preserves the exact sibling ordering emitted by Drupal Canvas while grouping
+ * nested child components under each parent's `childrenBySlot[slotName]`.
+ *
+ * @param rawComponents - Flat array from `attributes.components`
+ * @returns Ordered array of root-level `CanvasComponentNode` trees
+ */
+export function buildCanvasComponentTree(rawComponents: RawCanvasComponent[] = []): CanvasComponentNode[] {
+  if (!Array.isArray(rawComponents) || rawComponents.length === 0) {
+    return [];
+  }
+
+  // Pass 1: Create every node and index it by UUID for O(1) parent lookup
+  const nodeMap = new Map<string, CanvasComponentNode>();
+  const orderedNodes: CanvasComponentNode[] = [];
+
+  for (const raw of rawComponents) {
+    if (!raw?.uuid || !raw?.component_id) continue;
+
+    const node: CanvasComponentNode = {
+      uuid: raw.uuid,
+      componentId: raw.component_id,
+      parentUuid: raw.parent_uuid ?? null,
+      slot: raw.slot ?? null,
+      label: raw.label ?? null,
+      inputs: normalizeCanvasComponentInputs(raw),
+      childrenBySlot: {},
+    };
+
+    nodeMap.set(node.uuid, node);
+    orderedNodes.push(node);
+  }
+
+  // Pass 2: Attach each child node to its parent's corresponding slot array,
+  // collecting root nodes (`parentUuid === null`) in their original order.
+  const roots: CanvasComponentNode[] = [];
+
+  for (const node of orderedNodes) {
+    if (node.parentUuid && nodeMap.has(node.parentUuid)) {
+      const parent = nodeMap.get(node.parentUuid)!;
+      const slotName = node.slot || 'default';
+      if (!parent.childrenBySlot[slotName]) {
+        parent.childrenBySlot[slotName] = [];
+      }
+      parent.childrenBySlot[slotName].push(node);
+    } else {
+      // Either genuinely a root node (`parentUuid === null`) or an orphan whose parent wasn't returned
+      roots.push(node);
+    }
+  }
+
+  return roots;
+}
+
+/**
+ * Normalizes a raw JSON:API `canvas_page--canvas_page` entity into a `CanvasPage`.
+ *
+ * @param item - Raw JSON:API resource object for a Canvas page
+ * @returns Normalized `CanvasPage` object with clean slug and recursive component tree
+ */
+export function normalizeCanvasPage(item: any): CanvasPage {
+  const attrs = item.attributes || {};
+  const internalId: number = attrs.drupal_internal__id || 0;
+  const title: string = attrs.title || 'Untitled';
+  const rawAlias: string = attrs.path?.alias || '';
+
+  // Derive a clean Astro route slug (no leading or trailing slashes):
+  // 1. Prefer the Drupal Pathauto / custom URL alias (e.g. `/sdc-animation-test` -> `sdc-animation-test`).
+  // 2. Fall back to a URL-safe slug generated from the title or numeric ID if no alias is set.
+  let slug = rawAlias.replace(/^\/+|\/+$/g, '');
+  if (!slug) {
+    const titleSlug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    slug = titleSlug || `page-${internalId || item.id}`;
+  }
+
+  const rawComponents: RawCanvasComponent[] = Array.isArray(attrs.components)
+    ? attrs.components
+    : [];
+
+  return {
+    id: item.id,
+    internalId,
+    title,
+    description: attrs.description || '',
+    slug,
+    pathAlias: rawAlias || `/${slug}`,
+    created: attrs.created || '',
+    changed: attrs.changed || '',
+    tree: buildCanvasComponentTree(rawComponents),
+  };
+}
+
+/**
+ * Fetches all published Drupal Canvas pages from JSON:API.
+ *
+ * Endpoint: `${DRUPAL_BASE_URL}/jsonapi/canvas_page/canvas_page?page[limit]=50`
+ *
+ * Note on Drupal Canvas JSON:API filtering:
+ * - We intentionally do NOT send `?filter[status]=1` because Drupal Canvas's
+ *   JSON:API collection filter currently returns an empty set for that query.
+ * - Instead, Drupal's anonymous entity access automatically omits unpublished
+ *   Canvas pages, and we additionally verify `attributes.status !== false` here.
+ * - Follows `links.next` pagination so sites with >50 Canvas pages are fully covered.
+ *
+ * @returns Promise resolving to an array of normalized `CanvasPage` entities
+ */
+export async function getCanvasPages(): Promise<CanvasPage[]> {
+  const pages: CanvasPage[] = [];
+  let nextEndpoint: string | null = '/jsonapi/canvas_page/canvas_page?page[limit]=50';
+
+  while (nextEndpoint) {
+    const json = await fetchJsonApi(nextEndpoint);
+    if (!json || !Array.isArray(json.data)) {
+      break;
+    }
+
+    for (const item of json.data) {
+      // Skip any unpublished Canvas pages if an authenticated endpoint returns them
+      if (item?.attributes?.status === false) {
+        continue;
+      }
+      pages.push(normalizeCanvasPage(item));
+    }
+
+    // Advance to the next JSON:API page if pagination links are present
+    const rawNext = json.links?.next;
+    nextEndpoint = typeof rawNext === 'string' ? rawNext : rawNext?.href || null;
+  }
+
+  return pages;
+}

@@ -1,0 +1,259 @@
+---
+/**
+ * =============================================================================
+ * RECURSIVE DRUPAL CANVAS COMPONENT TREE RENDERER
+ * =============================================================================
+ *
+ * @file src/components/CanvasRenderer.astro
+ * @description Takes a list of normalized `CanvasComponentNode` items from
+ *              Drupal Canvas JSON:API and recursively renders each one using
+ *              the Astro component registered in `src/lib/canvasComponentMap.ts`.
+ *
+ * ARCHITECTURE NOTES:
+ * - Uses `<Astro.self />` for arbitrary nesting depth (e.g., Section -> Hero -> Group -> Heading/Text).
+ * - Uses explicit static `slot="..."` branches for components that check `Astro.slots.has(...)`
+ *   (Section, DaisyCardWithSlots, DaisyCardPricing, DaisyDrawer), because Astro requires
+ *   named slot directives to be direct static children of the receiving component.
+ * - Unknown / unmapped Drupal components:
+ *     * In development (`astro dev`): renders a visible DaisyUI warning box showing
+ *       the exact Drupal `component_id` to add to `src/lib/canvasComponentMap.ts`,
+ *       while still rendering any nested child components.
+ *     * In production (`astro build`): logs a build-time warning and gracefully skips
+ *       the unknown wrapper without crashing the static build.
+ */
+
+import type { CanvasComponentNode } from '../lib/drupal';
+import {
+  resolveCanvasComponent,
+  resolveCanvasComponentProps,
+  groupChildrenByAstroSlot,
+} from '../lib/canvasComponentMap';
+
+export interface Props {
+  /** Ordered list of Canvas component tree nodes to render at this level. */
+  nodes: CanvasComponentNode[];
+}
+
+const { nodes = [] } = Astro.props;
+const isDev = import.meta.env.DEV;
+---
+
+{
+  nodes.map((node) => {
+    const entry = resolveCanvasComponent(node.componentId);
+
+    // -------------------------------------------------------------------------
+    // FALLBACK FOR UNMAPPED DRUPAL SDCs OR BLOCKS
+    // -------------------------------------------------------------------------
+    if (!entry) {
+      // Collect any nested children regardless of slot so content inside unmapped containers isn't lost
+      const fallbackChildren = Object.values(node.childrenBySlot || {}).flat();
+
+      console.warn(
+        `[CanvasRenderer] Unmapped Drupal component "${node.componentId}" (uuid: ${node.uuid}). ` +
+          `Add it to src/lib/canvasComponentMap.ts to render it.`
+      );
+
+      if (isDev) {
+        return (
+          <div class="alert alert-warning my-4 max-w-4xl mx-auto shadow-sm" role="status">
+            <div class="flex flex-col gap-1 w-full">
+              <div class="font-semibold text-sm">
+                Unmapped Drupal Canvas component: <code class="badge badge-neutral ml-1">{node.componentId}</code>
+              </div>
+              <p class="text-xs opacity-80">
+                Add this component ID to <code>astro/src/lib/canvasComponentMap.ts</code> to render it in Astro.
+              </p>
+              {fallbackChildren.length > 0 && (
+                <div class="mt-3 border-t border-base-300 pt-3">
+                  <Astro.self nodes={fallbackChildren} />
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      // In production builds, still render any mapped nested children cleanly if present
+      return fallbackChildren.length > 0 ? <Astro.self nodes={fallbackChildren} /> : null;
+    }
+
+    // -------------------------------------------------------------------------
+    // RESOLVE COMPONENT, PROPS, AND ASTRO SLOTS
+    // -------------------------------------------------------------------------
+    const Component = entry.component;
+    const componentProps = resolveCanvasComponentProps(entry, node);
+    const astroSlots = groupChildrenByAstroSlot(entry, node);
+    const slotLayout = entry.slotLayout || 'default';
+
+    const defaultChildren = astroSlots.default || [];
+    const headerChildren = astroSlots.header || [];
+    const footerChildren = astroSlots.footer || [];
+    const actionsChildren = astroSlots.actions || [];
+    const contentChildren = astroSlots.content || [];
+    const drawerContentChildren = astroSlots.drawer_content || [];
+
+    // -------------------------------------------------------------------------
+    // LAYOUT 1: SECTION (`header`, default, `footer` named slots)
+    // Branch on slot presence so `Astro.slots.has('header'|'footer')` in
+    // `Section.astro` evaluates accurately without emitting empty <header>/<footer> tags.
+    // -------------------------------------------------------------------------
+    if (slotLayout === 'section') {
+      const hasHeader = headerChildren.length > 0;
+      const hasFooter = footerChildren.length > 0;
+
+      if (hasHeader && hasFooter) {
+        return (
+          <Component {...componentProps}>
+            <Fragment slot="header">
+              <Astro.self nodes={headerChildren} />
+            </Fragment>
+            {defaultChildren.length > 0 && <Astro.self nodes={defaultChildren} />}
+            <Fragment slot="footer">
+              <Astro.self nodes={footerChildren} />
+            </Fragment>
+          </Component>
+        );
+      }
+
+      if (hasHeader) {
+        return (
+          <Component {...componentProps}>
+            <Fragment slot="header">
+              <Astro.self nodes={headerChildren} />
+            </Fragment>
+            {defaultChildren.length > 0 && <Astro.self nodes={defaultChildren} />}
+          </Component>
+        );
+      }
+
+      if (hasFooter) {
+        return (
+          <Component {...componentProps}>
+            {defaultChildren.length > 0 && <Astro.self nodes={defaultChildren} />}
+            <Fragment slot="footer">
+              <Astro.self nodes={footerChildren} />
+            </Fragment>
+          </Component>
+        );
+      }
+
+      return (
+        <Component {...componentProps}>
+          {defaultChildren.length > 0 && <Astro.self nodes={defaultChildren} />}
+        </Component>
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // LAYOUT 2: CARD WITH ACTIONS SLOT (default + `actions`)
+    // -------------------------------------------------------------------------
+    if (slotLayout === 'card-actions') {
+      if (actionsChildren.length > 0) {
+        return (
+          <Component {...componentProps}>
+            {defaultChildren.length > 0 && <Astro.self nodes={defaultChildren} />}
+            <Fragment slot="actions">
+              <Astro.self nodes={actionsChildren} />
+            </Fragment>
+          </Component>
+        );
+      }
+
+      return (
+        <Component {...componentProps}>
+          {defaultChildren.length > 0 && <Astro.self nodes={defaultChildren} />}
+        </Component>
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // LAYOUT 3: PRICING CARD WITH FOOTER SLOT (default + `footer`)
+    // -------------------------------------------------------------------------
+    if (slotLayout === 'card-footer') {
+      if (footerChildren.length > 0) {
+        return (
+          <Component {...componentProps}>
+            {defaultChildren.length > 0 && <Astro.self nodes={defaultChildren} />}
+            <Fragment slot="footer">
+              <Astro.self nodes={footerChildren} />
+            </Fragment>
+          </Component>
+        );
+      }
+
+      return (
+        <Component {...componentProps}>
+          {defaultChildren.length > 0 && <Astro.self nodes={defaultChildren} />}
+        </Component>
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // LAYOUT 4: DRAWER (`content`, `drawer_content`, `actions`, default)
+    // -------------------------------------------------------------------------
+    if (slotLayout === 'drawer') {
+      const hasContent = contentChildren.length > 0;
+      const hasDrawerContent = drawerContentChildren.length > 0;
+      const hasActions = actionsChildren.length > 0;
+
+      if (hasContent && hasDrawerContent && hasActions) {
+        return (
+          <Component {...componentProps}>
+            <Fragment slot="content">
+              <Astro.self nodes={contentChildren} />
+            </Fragment>
+            <Fragment slot="drawer_content">
+              <Astro.self nodes={drawerContentChildren} />
+            </Fragment>
+            <Fragment slot="actions">
+              <Astro.self nodes={actionsChildren} />
+            </Fragment>
+          </Component>
+        );
+      }
+
+      if (hasDrawerContent && hasActions) {
+        return (
+          <Component {...componentProps}>
+            <Fragment slot="drawer_content">
+              <Astro.self nodes={drawerContentChildren} />
+            </Fragment>
+            <Fragment slot="actions">
+              <Astro.self nodes={actionsChildren} />
+            </Fragment>
+          </Component>
+        );
+      }
+
+      if (hasDrawerContent) {
+        return (
+          <Component {...componentProps}>
+            <Fragment slot="drawer_content">
+              <Astro.self nodes={drawerContentChildren} />
+            </Fragment>
+          </Component>
+        );
+      }
+
+      return (
+        <Component {...componentProps}>
+          {defaultChildren.length > 0 && <Astro.self nodes={defaultChildren} />}
+        </Component>
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // LAYOUT 5: DEFAULT / LEAF COMPONENTS (17 of 22 mapped components)
+    // Includes DaisyHeroWithFigureSlots, DaisyHeroCentered, DaisyDivider,
+    // DaisyBadge, DaisyButton, Group, Heading, Text, LottiePlayer, GsapCard, etc.
+    // -------------------------------------------------------------------------
+    return defaultChildren.length > 0 ? (
+      <Component {...componentProps}>
+        <Astro.self nodes={defaultChildren} />
+      </Component>
+    ) : (
+      <Component {...componentProps} />
+    );
+  })
+}

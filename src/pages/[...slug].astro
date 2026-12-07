@@ -1,0 +1,133 @@
+---
+/**
+ * =============================================================================
+ * DYNAMIC WILDCARD ROUTE FOR DRUPAL CANVAS PAGES
+ * =============================================================================
+ *
+ * @file src/pages/[...slug].astro
+ * @description Root catch-all route that automatically builds static Astro pages
+ *              for any published Drupal Canvas page (`canvas_page--canvas_page`).
+ *
+ * HOW IT WORKS:
+ * 1. At build time (`astro build`) or on request in dev (`astro dev`), `getStaticPaths()`
+ *    fetches all published Canvas pages from Drupal JSON:API via `getCanvasPages()`.
+ * 2. Pages whose path alias collides with an existing dedicated Astro route
+ *    (listed in `RESERVED_SLUGS` below) are skipped so bespoke Astro pages
+ *    (`/`, `/services`, `/portfolio`, `/contact`, `/blog`, `/animations`, etc.)
+ *    continue to own their routes without conflict.
+ * 3. Every other Canvas page (for example `/sdc-animation-test` or any brand-new
+ *    Canvas page you create in Drupal) is generated automatically at its Drupal URL alias!
+ * 4. The page's component tree is rendered recursively by `CanvasRenderer.astro`
+ *    using the Drupal SDC -> Astro mapping in `src/lib/canvasComponentMap.ts`.
+ *
+ * EXTENDING:
+ * - To support a new Drupal SDC on Canvas pages, add it to:
+ *     `src/lib/canvasComponentMap.ts`
+ * - To let this wildcard route take over an existing dedicated page (such as `/services`),
+ *   remove that route file and delete its slug from `RESERVED_SLUGS` below.
+ */
+
+import BaseHead from '../components/BaseHead.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import CanvasRenderer from '../components/CanvasRenderer.astro';
+import { getCanvasPages, type CanvasPage } from '../lib/drupal';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+
+/**
+ * Generates static routes for all published Drupal Canvas pages that do not
+ * already have a dedicated custom Astro page file under `src/pages/`.
+ */
+export async function getStaticPaths() {
+  /**
+   * Slugs owned by dedicated static or specialized dynamic routes in `src/pages/`.
+   * Skipping these prevents route collisions and duplicate-path build warnings.
+   */
+  const RESERVED_SLUGS = new Set([
+    '', // src/pages/index.astro
+    'about', // src/pages/about.astro
+    'animations', // src/pages/animations/index.astro
+    'blog', // src/pages/blog/index.astro
+    'contact', // src/pages/contact.astro
+    'portfolio', // src/pages/portfolio/index.astro
+    'services', // src/pages/services/index.astro
+    'showcase', // src/pages/showcase.astro
+    'rss.xml', // src/pages/rss.xml.js
+  ]);
+
+  // Fetch all published Canvas pages from Drupal JSON:API
+  const canvasPages = await getCanvasPages();
+
+  // Filter out reserved routes and nested paths owned by blog/animations wildcards,
+  // and deduplicate by slug in case Drupal contains duplicate aliases.
+  const seenSlugs = new Set<string>();
+  const validPages: CanvasPage[] = [];
+
+  for (const page of canvasPages) {
+    const slug = page.slug;
+    if (!slug) continue;
+    if (RESERVED_SLUGS.has(slug)) continue;
+    if (slug.startsWith('blog/') || slug.startsWith('animations/')) continue;
+    if (seenSlugs.has(slug)) continue;
+
+    seenSlugs.add(slug);
+    validPages.push(page);
+  }
+
+  return validPages.map((page) => ({
+    params: { slug: page.slug },
+    props: { page },
+  }));
+}
+
+interface Props {
+  page: CanvasPage;
+}
+
+const { page } = Astro.props;
+
+// Compose page title & description metadata from the Drupal Canvas page entity
+const pageTitle = page.title ? `${page.title} | ${SITE_TITLE}` : SITE_TITLE;
+const pageDescription = page.description || SITE_DESCRIPTION;
+---
+
+<!doctype html>
+<html lang="en" data-theme="irulan">
+  <head>
+    <BaseHead title={pageTitle} description={pageDescription} />
+    <!-- Load Google Fonts for Poppins and Lato to match Drupal Irulan theme typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400&family=Poppins:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-base-100 text-base-content min-h-screen w-full relative overflow-x-hidden m-0 p-0 flex flex-col justify-between">
+    {/* Standardized Decoupled Site Header (Logo, ThemeControllerCircles, Drupal Linkset Menu) */}
+    <Header isFront={false} />
+
+    {/* Main Canvas Page Component Tree */}
+    <main class="w-full relative m-0 p-0 flex-1" data-canvas-page-id={page.internalId}>
+      {
+        page.tree.length > 0 ? (
+          <div class="flex flex-col w-full gap-4 md:gap-8">
+            <CanvasRenderer nodes={page.tree} />
+          </div>
+        ) : (
+          <section class="max-w-4xl mx-auto px-4 md:px-8 py-16 text-center">
+            <h1 class="text-4xl font-bold tracking-tight text-base-content mb-4">
+              {page.title}
+            </h1>
+            <p class="text-base-content/70">
+              This Canvas page has no components yet.
+            </p>
+          </section>
+        )
+      }
+    </main>
+
+    {/* Standardized Decoupled Site Footer */}
+    <Footer />
+  </body>
+</html>

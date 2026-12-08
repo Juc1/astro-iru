@@ -13,17 +13,18 @@
  *    fetches all published Canvas pages from Drupal JSON:API via `getCanvasPages()`.
  * 2. Pages whose path alias collides with an existing dedicated Astro route
  *    (listed in `RESERVED_SLUGS` below) are skipped so bespoke Astro pages
- *    (`/`, `/services`, `/portfolio`, `/contact`, `/blog`, `/animations`, etc.)
+ *    (`/`, `/portfolio`, `/contact`, `/blog`, `/animations`, etc.)
  *    continue to own their routes without conflict.
- * 3. Every other Canvas page (for example `/sdc-animation-test` or any brand-new
- *    Canvas page you create in Drupal) is generated automatically at its Drupal URL alias!
+ * 3. Every other Canvas page (for example `/services`, `/sdc-animation-test`, or any
+ *    brand-new Canvas page you create in Drupal) is generated automatically at its
+ *    Drupal URL alias!
  * 4. The page's component tree is rendered recursively by `CanvasRenderer.astro`
  *    using the Drupal SDC -> Astro mapping in `src/lib/canvasComponentMap.ts`.
  *
  * EXTENDING:
  * - To support a new Drupal SDC on Canvas pages, add it to:
  *     `src/lib/canvasComponentMap.ts`
- * - To let this wildcard route take over an existing dedicated page (such as `/services`),
+ * - To let this wildcard route take over another existing dedicated page (such as `/contact`),
  *   remove that route file and delete its slug from `RESERVED_SLUGS` below.
  */
 
@@ -50,7 +51,9 @@ export async function getStaticPaths() {
     'blog', // src/pages/blog/index.astro
     'contact', // src/pages/contact.astro
     'portfolio', // src/pages/portfolio/index.astro
-    'services', // src/pages/services/index.astro
+    // NOTE: `'services'` was intentionally removed from RESERVED_SLUGS so Drupal Canvas
+    // page `canvas_page: 2` (`/services`) is rendered dynamically via this wildcard route
+    // (`[...slug].astro` -> `CanvasRenderer.astro` -> `canvasComponentMap.ts`).
     'showcase', // src/pages/showcase.astro
     'rss.xml', // src/pages/rss.xml.js
   ]);

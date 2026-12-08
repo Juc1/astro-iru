@@ -208,32 +208,123 @@ export function resolveTaxonomyTerm(
 }
 
 /**
- * Robust JSON:API fetch wrapper with error logging and status verification.
+ * In-memory request cache used ONLY during static production builds (`astro build`).
+ *
+ * WHY WE CACHE DURING `astro build` (AND NOT IN `astro dev`):
+ * - During `astro build`, shared components like `HeaderMenu.astro` invoke `getMainMenu()`
+ *   on every generated HTML page (20+ pages in <1 second), and listing/wildcard routes
+ *   can fetch the same JSON:API collections more than once.
+ * - Sending 25–30 simultaneous burst requests to Cloudways from a single cloud CI IP
+ *   (Cloudflare Workers Builds) can trigger origin Bot Protection / Imunify360 `403` blocks.
+ * - Caching the in-flight Promise per URL reduces an entire static build to ~5 total HTTP
+ *   requests (one per unique Drupal endpoint) and speeds up builds.
+ * - In `astro dev` (`import.meta.env.DEV === true`), caching is bypassed so every browser
+ *   refresh always fetches live edits immediately from local DDEV Drupal.
+ */
+const buildFetchCache = new Map<string, Promise<any>>();
+
+/**
+ * Formats diagnostic metadata from a failed HTTP response (`server`, `cf-mitigated`,
+ * `cf-ray`, and a short body snippet) so CI / Cloudflare Workers build logs immediately
+ * show whether a 403/5xx came from Cloudflare WAF, Cloudways origin, or Drupal itself.
+ *
+ * @param response - Non-OK Fetch API Response object
+ * @returns Compact one-line diagnostic string safe for build logs
+ */
+async function formatHttpErrorDetails(response: Response): Promise<string> {
+  const server = response.headers.get('server') || 'unknown';
+  const cfMitigated = response.headers.get('cf-mitigated');
+  const cfRay = response.headers.get('cf-ray');
+
+  let bodySnippet = '';
+  try {
+    const rawText = await response.text();
+    // Collapse whitespace and cap length to keep build logs readable
+    const cleanText = rawText.replace(/\s+/g, ' ').trim();
+    if (cleanText) {
+      bodySnippet = cleanText.length > 200 ? `${cleanText.slice(0, 200)}...` : cleanText;
+    }
+  } catch {
+    // Ignore body read errors on aborted/empty streams
+  }
+
+  const parts = [`server=${server}`];
+  if (cfMitigated) parts.push(`cf-mitigated=${cfMitigated}`);
+  if (cfRay) parts.push(`cf-ray=${cfRay}`);
+  if (bodySnippet) parts.push(`body="${bodySnippet}"`);
+
+  return parts.join(' | ');
+}
+
+/**
+ * Controls whether Drupal HTTP/network failures abort the build.
+ *
+ * - During static production builds (`astro build`, where `import.meta.env.DEV === false`):
+ *   `true` — any non-OK response (e.g. `403 Forbidden`, `500`, `502`) or network error
+ *   throws an Error so `npm run build` exits non-zero. Cloudflare Workers Builds then
+ *   marks the build as Failed and **keeps the previous working deployment live** instead
+ *   of overwriting the site with empty menus / empty blog / empty Canvas pages.
+ * - During local development (`astro dev`, where `import.meta.env.DEV === true`):
+ *   `false` — logs the warning/error and falls back to `null` / `[]` so the local dev
+ *   server stays usable even if DDEV hasn't been started yet.
+ */
+const FAIL_ON_DRUPAL_ERROR = !import.meta.env.DEV;
+
+/**
+ * Robust JSON:API fetch wrapper with build-time de-duplication, diagnostic error logging,
+ * and fail-fast protection during static production builds.
  * 
  * @param endpoint - Full URL or relative endpoint path (e.g. `/jsonapi/node/article`)
- * @returns Parsed JSON response payload or null on failure
+ * @returns Parsed JSON response payload, or null on failure in dev mode
  */
 export async function fetchJsonApi<T = any>(endpoint: string): Promise<T | null> {
   const url = endpoint.startsWith('http') ? endpoint : `${DRUPAL_BASE_URL}${endpoint}`;
+  const cacheKey = `jsonapi:${url}`;
 
-  try {
-    const response = await fetch(url, {
-      headers: {
-        'Accept': 'application/vnd.api+json',
-        'User-Agent': 'Astro-Decoupled-Frontend/1.0',
-      },
-    });
+  // Reuse cached promise during static production builds (`!import.meta.env.DEV`)
+  // so identical JSON:API endpoints are fetched once per build instead of once per page.
+  if (!import.meta.env.DEV && buildFetchCache.has(cacheKey)) {
+    return buildFetchCache.get(cacheKey)!;
+  }
 
-    if (!response.ok) {
-      console.warn(`[Drupal API Warning] ${response.status} ${response.statusText} for ${url}`);
+  const requestPromise = (async (): Promise<T | null> => {
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'Accept': 'application/vnd.api+json',
+          'User-Agent': 'Astro-Decoupled-Frontend/1.0',
+        },
+      });
+
+      if (!response.ok) {
+        const details = await formatHttpErrorDetails(response);
+        const message = `[Drupal API Error] ${response.status} ${response.statusText} for ${url} (${details})`;
+        // In production builds (`astro build`), abort immediately so CI never deploys empty pages.
+        if (FAIL_ON_DRUPAL_ERROR) {
+          throw new Error(message);
+        }
+        console.warn(message);
+        return null;
+      }
+
+      return await response.json();
+    } catch (error) {
+      // Re-throw during production builds so `astro build` exits non-zero and Cloudflare cancels deploy.
+      if (FAIL_ON_DRUPAL_ERROR) {
+        throw error instanceof Error
+          ? error
+          : new Error(`[Drupal API Error] Failed to fetch ${url}: ${String(error)}`);
+      }
+      console.error(`[Drupal API Error] Failed to fetch ${url}:`, error);
       return null;
     }
+  })();
 
-    return await response.json();
-  } catch (error) {
-    console.error(`[Drupal API Error] Failed to fetch ${url}:`, error);
-    return null;
+  if (!import.meta.env.DEV) {
+    buildFetchCache.set(cacheKey, requestPromise);
   }
+
+  return requestPromise;
 }
 
 // =============================================================================
@@ -625,306 +716,73 @@ export interface MenuItem {
  */
 export async function getMainMenu(menuName: string = 'main'): Promise<MenuItem[]> {
   const url = `${DRUPAL_BASE_URL}/system/menu/${menuName}/linkset`;
+  const cacheKey = `linkset:${url}`;
 
-  try {
-    const response = await fetch(url, {
-      headers: {
-        'Accept': 'application/linkset+json, application/json',
-        'User-Agent': 'Astro-Decoupled-Frontend/1.0',
-      },
-    });
-
-    if (!response.ok) {
-      console.warn(`[Drupal Menu Warning] ${response.status} ${response.statusText} for ${url}`);
-      return [];
-    }
-
-    const data = await response.json();
-    const items = data.linkset?.[0]?.item;
-
-    if (!Array.isArray(items)) {
-      return [];
-    }
-
-    return items.map((item: any, index: number) => ({
-      id: item.href || String(index),
-      title: item.title || '',
-      url: item.href || '#',
-      hierarchy: Array.isArray(item.hierarchy) ? item.hierarchy : undefined,
-    }));
-  } catch (error) {
-    console.error(`[Drupal Menu Error] Failed to fetch menu from ${url}:`, error);
-    return [];
-  }
-}
-
-// =============================================================================
-// 6. CANVAS PAGES (SERVICES PAGE)
-// =============================================================================
-
-/**
- * Interface representing a hero section within a Canvas Page.
- * Corresponds to Drupal SDC `daisyui_sdc:daisy-hero-with-figure-slots`.
- */
-export interface ServiceHeroSection {
-  type: 'hero';
-  heading: string;
-  textHtml: string;
-  mediaPosition: 'left' | 'right';
-  backgroundColor: 'primary' | 'base-100' | 'base-200' | 'base-300' | 'neutral' | 'transparent';
-  dataTheme?: string;
-  media?: {
-    src: string;
-    alt?: string;
-    width?: number;
-    height?: number;
-  };
-  layoutRatio?: '1:1' | '1:2' | '2:1';
-  mediaRadius?: 'none' | 'small' | 'medium' | 'large' | 'full';
-  mediaAspectRatio?: 'auto' | '1:1' | '4:3' | '3:2' | '16:9';
-  minHeight?: 'screen' | 'large' | 'medium' | 'small' | 'auto';
-}
-
-/**
- * Interface representing a divider section within a Canvas Page.
- * Corresponds to Drupal SDC `daisyui_sdc:daisy-divider`.
- */
-export interface ServiceDividerSection {
-  type: 'divider';
-  color?: 'default' | 'neutral' | 'primary' | 'secondary' | 'accent' | 'info' | 'success' | 'warning' | 'error';
-  direction?: 'vertical' | 'horizontal' | 'responsive-md' | 'responsive-lg';
-}
-
-/**
- * Union type representing any section on the Services page.
- */
-export type ServiceSection = ServiceHeroSection | ServiceDividerSection;
-
-/**
- * Hardcoded fallback dataset for the Services page.
- * Extracted directly from Drupal `canvas_page: 2` (UUID: `9f58902f-524d-43a4-a648-72da44cb2203`).
- * Guarantees that Astro static site builds succeed reliably even when the local Drupal DDEV backend is offline.
- */
-export const FALLBACK_SERVICES_SECTIONS: ServiceSection[] = [
-  {
-    type: 'hero',
-    heading: 'Website Design',
-    textHtml: '<p>Planning the visual appearance, layout, user experience (the "blueprint").</p>',
-    mediaPosition: 'left',
-    backgroundColor: 'primary',
-    media: {
-      src: `${DRUPAL_BASE_URL}/sites/default/files/2026-10/robot_1.jpg`,
-      alt: 'robot',
-      width: 1200,
-      height: 800,
-    },
-    layoutRatio: '1:1',
-    mediaRadius: 'medium',
-    mediaAspectRatio: 'auto',
-    minHeight: 'medium',
-  },
-  {
-    type: 'divider',
-    color: 'default',
-    direction: 'vertical',
-  },
-  {
-    type: 'hero',
-    heading: 'Website Development',
-    textHtml: '<p>Implementation of a design, using Drupal CMS</p>',
-    mediaPosition: 'right',
-    backgroundColor: 'base-200',
-    dataTheme: 'dark',
-    media: {
-      src: `${DRUPAL_BASE_URL}/sites/default/files/2026-11/robot-cereal.webp`,
-      alt: 'robot cereal',
-      width: 1200,
-      height: 800,
-    },
-    layoutRatio: '1:1',
-    mediaRadius: 'medium',
-    mediaAspectRatio: 'auto',
-    minHeight: 'medium',
-  },
-  {
-    type: 'hero',
-    heading: 'Website upgrades',
-    textHtml: '<p>Upgrades of older versions of Drupal (or other platforms) to modern Drupal</p>',
-    mediaPosition: 'left',
-    backgroundColor: 'base-200',
-    dataTheme: 'dark',
-    media: {
-      src: `${DRUPAL_BASE_URL}/sites/default/files/2026-10/robot_1.jpg`,
-      alt: 'robot',
-      width: 1200,
-      height: 800,
-    },
-    layoutRatio: '1:1',
-    mediaRadius: 'medium',
-    mediaAspectRatio: 'auto',
-    minHeight: 'medium',
-  },
-  {
-    type: 'hero',
-    heading: 'Drupal hosting / support',
-    textHtml: '<p>Server management and code updates.</p>',
-    mediaPosition: 'right',
-    backgroundColor: 'base-200',
-    dataTheme: 'dark',
-    media: {
-      src: `${DRUPAL_BASE_URL}/sites/default/files/2026-10/robot_1.jpg`,
-      alt: 'robot',
-      width: 1200,
-      height: 800,
-    },
-    layoutRatio: '1:1',
-    mediaRadius: 'medium',
-    mediaAspectRatio: 'auto',
-    minHeight: 'medium',
-  },
-  {
-    type: 'hero',
-    heading: 'Page loading speed',
-    textHtml: '<p>Implementation of Cloudflare.com caching for super-fast page loading.</p>',
-    mediaPosition: 'left',
-    backgroundColor: 'base-200',
-    dataTheme: 'dark',
-    media: {
-      src: `${DRUPAL_BASE_URL}/sites/default/files/2026-10/robot_1.jpg`,
-      alt: 'robot',
-      width: 1200,
-      height: 800,
-    },
-    layoutRatio: '1:1',
-    mediaRadius: 'medium',
-    mediaAspectRatio: 'auto',
-    minHeight: 'medium',
-  },
-  {
-    type: 'hero',
-    heading: 'Animation',
-    textHtml: '<p>Add movement, personality and interactive details to your website from smooth subtle transitions to engaging visual effects.</p>',
-    mediaPosition: 'right',
-    backgroundColor: 'base-200',
-    dataTheme: 'dark',
-    media: {
-      src: `${DRUPAL_BASE_URL}/sites/default/files/2026-10/robot_1.jpg`,
-      alt: 'robot',
-      width: 1200,
-      height: 800,
-    },
-    layoutRatio: '1:1',
-    mediaRadius: 'medium',
-    mediaAspectRatio: 'auto',
-    minHeight: 'medium',
-  },
-];
-
-/**
- * Fetches the Services Canvas page from Drupal Core JSON:API.
- *
- * Endpoint: `${DRUPAL_BASE_URL}/jsonapi/canvas_page/canvas_page/9f58902f-524d-43a4-a648-72da44cb2203`
- *
- * In Drupal, the Canvas page stores a hierarchical component tree representing:
- * 1. Root hero (`daisyui_sdc:daisy-hero-with-figure-slots`) and divider (`daisyui_sdc:daisy-divider`) elements.
- * 2. Child slot components (`juc_sdc:group`) containing `juc_sdc:heading` and `juc_sdc:text`.
- *
- * This normalizer parses the component hierarchy and resolves image paths into fully qualified URLs.
- * If the fetch fails or the response is empty, it returns FALLBACK_SERVICES_SECTIONS.
- *
- * @returns Promise resolving to an array of ServiceSection objects
- */
-export async function getServicesSections(): Promise<ServiceSection[]> {
-  const canvasUuid = '9f58902f-524d-43a4-a648-72da44cb2203';
-  const endpoint = `/jsonapi/canvas_page/canvas_page/${canvasUuid}`;
-  const json = await fetchJsonApi(endpoint);
-
-  if (!json?.data?.attributes?.components || !Array.isArray(json.data.attributes.components)) {
-    console.warn(`[Drupal Services Warning] Canvas components not found in API response, using fallback dataset.`);
-    return FALLBACK_SERVICES_SECTIONS;
+  // Reuse cached menu promise during static production builds (`!import.meta.env.DEV`).
+  // Without this, `HeaderMenu.astro` hits `/system/menu/main/linkset` once per static HTML page
+  // (20+ burst requests in <1 second), which can trigger origin Bot Protection / rate limits.
+  if (!import.meta.env.DEV && buildFetchCache.has(cacheKey)) {
+    return buildFetchCache.get(cacheKey)!;
   }
 
-  const comps: any[] = json.data.attributes.components;
-  const roots = comps.filter((c: any) => !c.parent_uuid);
+  const requestPromise = (async (): Promise<MenuItem[]> => {
+    try {
+      const response = await fetch(url, {
+        headers: {
+          'Accept': 'application/linkset+json, application/json',
+          'User-Agent': 'Astro-Decoupled-Frontend/1.0',
+        },
+      });
 
-  if (roots.length === 0) {
-    return FALLBACK_SERVICES_SECTIONS;
-  }
-
-  const sections: ServiceSection[] = [];
-
-  for (const r of roots) {
-    const cid: string = r.component_id || '';
-    const ir = r.inputs_resolved || {};
-
-    if (cid.includes('hero')) {
-      // Resolve media image URL and dimensions
-      const rawMedia = ir.media;
-      let parsedMedia: ServiceHeroSection['media'] | undefined = undefined;
-
-      if (rawMedia && typeof rawMedia === 'object' && rawMedia.src) {
-        // Strip parameterized image style query string from Drupal (e.g. ?alternateWidths=...)
-        const cleanSrc = rawMedia.src.split('?')[0];
-        parsedMedia = {
-          src: resolveDrupalUrl(cleanSrc) || rawMedia.src,
-          alt: rawMedia.alt || '',
-          width: rawMedia.width || 1200,
-          height: rawMedia.height || 800,
-        };
-      }
-
-      // Traverse child components to extract heading and body text
-      let headingText = '';
-      let textHtml = '';
-      const children = comps.filter((c: any) => c.parent_uuid === r.uuid);
-
-      for (const ch of children) {
-        const subchildren = comps.filter((c: any) => c.parent_uuid === ch.uuid);
-        for (const sch of subchildren) {
-          const schId: string = sch.component_id || '';
-          const schIr = sch.inputs_resolved || {};
-
-          if (schId.includes('heading')) {
-            headingText = schIr.heading_text || '';
-          } else if (schId.includes('text')) {
-            const tVal = schIr.text;
-            if (typeof tVal === 'object' && tVal !== null) {
-              textHtml = tVal.value || '';
-            } else if (typeof tVal === 'string') {
-              textHtml = tVal;
-            }
-          }
+      if (!response.ok) {
+        const details = await formatHttpErrorDetails(response);
+        const message = `[Drupal Menu Error] ${response.status} ${response.statusText} for ${url} (${details})`;
+        // In production builds (`astro build`), abort immediately so CI never deploys pages without navigation.
+        if (FAIL_ON_DRUPAL_ERROR) {
+          throw new Error(message);
         }
+        console.warn(message);
+        return [];
       }
 
-      sections.push({
-        type: 'hero',
-        heading: headingText,
-        textHtml,
-        mediaPosition: ir.media_position === 'right' ? 'right' : 'left',
-        backgroundColor: ir.background_color || 'base-200',
-        dataTheme: ir.data_theme || undefined,
-        media: parsedMedia,
-        layoutRatio: ir.layout_ratio || '1:1',
-        mediaRadius: ir.media_radius || 'medium',
-        mediaAspectRatio: ir.media_aspect_ratio || 'auto',
-        minHeight: ir.min_height || 'medium',
-      });
-    } else if (cid.includes('divider')) {
-      sections.push({
-        type: 'divider',
-        color: ir.color || 'default',
-        direction: ir.direction || 'vertical',
-      });
+      const data = await response.json();
+      const items = data.linkset?.[0]?.item;
+
+      if (!Array.isArray(items)) {
+        return [];
+      }
+
+      return items.map((item: any, index: number) => ({
+        id: item.href || String(index),
+        title: item.title || '',
+        url: item.href || '#',
+        hierarchy: Array.isArray(item.hierarchy) ? item.hierarchy : undefined,
+      }));
+    } catch (error) {
+      // Re-throw during production builds so `astro build` exits non-zero and Cloudflare cancels deploy.
+      if (FAIL_ON_DRUPAL_ERROR) {
+        throw error instanceof Error
+          ? error
+          : new Error(`[Drupal Menu Error] Failed to fetch menu from ${url}: ${String(error)}`);
+      }
+      console.error(`[Drupal Menu Error] Failed to fetch menu from ${url}:`, error);
+      return [];
     }
+  })();
+
+  if (!import.meta.env.DEV) {
+    buildFetchCache.set(cacheKey, requestPromise);
   }
 
-  return sections.length > 0 ? sections : FALLBACK_SERVICES_SECTIONS;
+  return requestPromise;
 }
 
 // =============================================================================
-// 7. GENERIC DRUPAL CANVAS PAGES & COMPONENT TREE NORMALIZER
+// 6. GENERIC DRUPAL CANVAS PAGES & COMPONENT TREE NORMALIZER
 // =============================================================================
+// NOTE: The previous bespoke `getServicesSections()` parser and `Service*`
+// interfaces were removed when `/services` (`canvas_page: 2`) was moved to the
+// generic Canvas wildcard route (`src/pages/[...slug].astro` -> `CanvasRenderer.astro`).
 
 /**
  * Raw component entry inside Drupal Canvas JSON:API `attributes.components[]`.

@@ -30,6 +30,7 @@ import Balloons from '../../components/animations/Balloons.astro';
 import Qatar from '../../components/animations/Qatar.astro';
 import Nyc from '../../components/animations/Nyc.astro';
 import FruitGirlUnified from '../../components/FruitGirlUnified.astro';
+import VerticalTicker from '../../components/animations/VerticalTicker.astro';
 
 /**
  * Builds static routes for all animations.
@@ -87,6 +88,12 @@ export async function getStaticPaths() {
       slug: 'fruit-girl-multi-color',
       theme: 'irulan',
       bodyHtml: '<p>Decoupled hero illustration with GSAP text typewriter effect and color matrix filters.</p>',
+    },
+    'vertical-ticker': {
+      title: 'Vertical Ticker',
+      slug: 'vertical-ticker',
+      theme: 'dark',
+      bodyHtml: '<p>Infinite vertical text ticker with center-row highlight, driven by GSAP and Tailwind CSS.</p>',
     },
   };
 
@@ -155,6 +162,8 @@ const currentSlug = Astro.params.slug;
       <Nyc />
     ) : currentSlug === 'fruit-girl-multi-color' || currentSlug === 'fruitgirl' ? (
       <FruitGirlUnified />
+    ) : currentSlug === 'vertical-ticker' ? (
+      <VerticalTicker />
     ) : (
       <div class="text-center py-12 px-6">
         {/* Fallback container for other animation nodes with standard markup */}

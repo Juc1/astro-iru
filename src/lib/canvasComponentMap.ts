@@ -64,6 +64,7 @@ import { Group, Heading, Section, Text } from 'juc-astro';
 import LottiePlayer from '../components/LottiePlayer.astro';
 import GsapCard from '../components/GsapCard.astro';
 import DrupalWebformContact from '../components/DrupalWebformContact.astro';
+import VerticalTicker from '../components/animations/VerticalTicker.astro';
 
 // Import Drupal types and URL helpers
 import { resolveDrupalUrl, type CanvasComponentNode } from './drupal';
@@ -349,6 +350,10 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
       }
       return props;
     },
+  },
+
+  'sdc.irulan.vertical-ticker': {
+    component: VerticalTicker,
   },
 
   // ===========================================================================

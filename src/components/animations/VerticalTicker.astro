@@ -1,0 +1,246 @@
+---
+/**
+ * @file src/components/animations/VerticalTicker.astro
+ * @description Infinite vertical text ticker with center-row highlight, driven by GSAP
+ *              and Tailwind CSS.
+ *
+ * Ported 1:1 from Drupal 11 SDC:
+ * `drupal/web/themes/custom/irulan/components/animations/vertical-ticker/`
+ * (vertical-ticker.component.yml, vertical-ticker.twig, vertical-ticker.js)
+ * and `templates/node/animations/node--105.html.twig`.
+ */
+
+export interface Props {
+  /** Short phrases to cycle through vertically. */
+  items?: string[];
+  /** Number of visible rows in the masked window (odd numbers keep one row dead-center). */
+  visible_rows?: number;
+  /** Fixed pixel height for each row and each vertical scroll step. */
+  item_height?: number;
+  /** Duration in seconds of each 1-row upward slide and opacity fade. */
+  transition_sec?: number;
+  /** Hold time in seconds between each animated step. */
+  pause_sec?: number;
+  /** CSS color value for the play-triangle indicator on the left. */
+  pointer_color?: string;
+  /** Tailwind font-size utility class for the ticker labels. */
+  text_size?: string;
+}
+
+const DEFAULT_ITEMS = [
+  'Build workflows',
+  'Video upscaling',
+  'Direct photoshoots',
+  'Cast characters',
+  'Stay on brand',
+  'Upscale to 4K',
+  'Draft storyboards',
+  'Scale campaigns',
+  'Generate images',
+  'Shoot cinematic videos',
+];
+
+const {
+  items = DEFAULT_ITEMS,
+  visible_rows = 7,
+  item_height = 60,
+  transition_sec = 0.7,
+  pause_sec = 1.3,
+  pointer_color = '#ff58ae',
+  text_size = 'text-3xl',
+} = Astro.props;
+
+// Fall back to default items if an empty array is passed
+const tickerItems = Array.isArray(items) && items.length > 0 ? items : DEFAULT_ITEMS;
+
+// Compute viewport height from props so Tailwind doesn't need dynamic class names
+const viewportHeight = visible_rows * item_height;
+---
+
+<div
+  class="ticker-wrapper relative flex w-full min-h-screen items-center justify-center gap-4"
+  data-vertical-ticker
+  data-visible-rows={visible_rows}
+  data-item-height={item_height}
+  data-transition-sec={transition_sec}
+  data-pause-sec={pause_sec}
+  aria-label="Feature highlights"
+>
+  {/* Left column holding the vertically centered play-triangle SVG indicator */}
+  <div
+    class="flex shrink-0 flex-col justify-center"
+    style={`height: ${viewportHeight}px; color: ${pointer_color};`}
+    aria-hidden="true"
+  >
+    <svg width="28" height="28" viewBox="0 0 24 24">
+      <polygon points="4,2 22,12 4,22" fill="currentColor"></polygon>
+    </svg>
+  </div>
+
+  {/* Masked viewport: JS positions and wraps each row inside this container.
+      Inline width/height prevent 0px collapse from position:absolute children
+      even before JS measures the widest label. */}
+  <div
+    class="relative shrink-0 overflow-hidden"
+    style={`height: ${viewportHeight}px; width: 360px;`}
+    data-ticker-viewport
+  >
+    {
+      tickerItems.map((item) => (
+        <div
+          class="absolute top-0 left-0 flex items-center will-change-transform"
+          style={`height: ${item_height}px;`}
+          data-ticker-item
+        >
+          {/* Use `leading-snug` so line-height scales proportionally with any `text_size` prop */}
+          <span
+            class={`whitespace-nowrap ${text_size} font-bold leading-snug text-base-content will-change-[opacity]`}
+            data-ticker-label
+          >
+            {item}
+          </span>
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  import { gsap } from 'gsap';
+
+  /**
+   * Opacity falloff table indexed by slot distance from the centered row:
+   * 0 -> 1.0 (active), +-1 -> 0.45, +-2 -> 0.3, +-3 -> 0.2, +-4+ -> 0.1
+   */
+  const OPACITY_BY_DISTANCE = [1, 0.45, 0.3, 0.2];
+  const MIN_OPACITY = 0.1;
+
+  /**
+   * Compute target opacity for a row at coordinate `y`.
+   */
+  function getOpacityForY(y: number, itemHeight: number, centerSlot: number): number {
+    const slotIndex = Math.round(y / itemHeight);
+    const distance = Math.abs(slotIndex - centerSlot);
+    return distance < OPACITY_BY_DISTANCE.length
+      ? OPACITY_BY_DISTANCE[distance]
+      : MIN_OPACITY;
+  }
+
+  /**
+   * Initialize one vertical ticker instance using GSAP.
+   */
+  function initTicker(root: HTMLElement) {
+    // Guard against double initialization (e.g., Astro view transitions)
+    if (root.dataset.tickerInitialized === 'true') return;
+    root.dataset.tickerInitialized = 'true';
+
+    const viewport = root.querySelector<HTMLElement>('[data-ticker-viewport]');
+    if (!viewport) return;
+
+    // Read configuration from rendered data attributes
+    const visibleRows = parseInt(root.dataset.visibleRows || '', 10) || 7;
+    const itemHeight = parseInt(root.dataset.itemHeight || '', 10) || 60;
+    const transitionSec = parseFloat(root.dataset.transitionSec || '') || 0.7;
+    const pauseSec = parseFloat(root.dataset.pauseSec || '') || 1.3;
+    const centerSlot = Math.floor(visibleRows / 2);
+
+    // Collect initial rendered rows
+    const originalRows = Array.from(viewport.querySelectorAll<HTMLElement>('[data-ticker-item]'));
+    if (originalRows.length === 0) return;
+
+    // GSAP wraps each row individually off-screen, so we only need enough rows
+    // to fill the visible window plus 2 off-screen buffer rows (e.g. 9 for 7 visible).
+    // If fewer items were provided (e.g. 5 or 6), clone them until we have enough.
+    const minRowsNeeded = visibleRows + 2;
+    while (viewport.querySelectorAll('[data-ticker-item]').length < minRowsNeeded) {
+      originalRows.forEach((sourceRow) => {
+        viewport.appendChild(sourceRow.cloneNode(true));
+      });
+    }
+
+    const rows = Array.from(viewport.querySelectorAll<HTMLElement>('[data-ticker-item]'));
+    const labels = rows.map((row) => row.querySelector<HTMLElement>('[data-ticker-label]'));
+    const totalHeight = rows.length * itemHeight;
+
+    // Size the viewport width to the widest label so absolutely positioned
+    // children never collapse to 0px or get clipped if a phrase is > 360px.
+    const maxLabelWidth = Math.max(
+      0,
+      ...labels.map((label) => (label ? label.getBoundingClientRect().width : 0))
+    );
+    if (maxLabelWidth > 0) {
+      viewport.style.width = `${Math.ceil(maxLabelWidth)}px`;
+    }
+
+    // Wrap helper keeps every row's Y coordinate inside [-itemHeight, totalHeight - itemHeight).
+    // Any row scrolling above -itemHeight is silently wrapped to the bottom buffer.
+    const wrapY = gsap.utils.wrap(-itemHeight, totalHeight - itemHeight);
+
+    // Place every row in its initial slot and set its initial opacity
+    rows.forEach((row, index) => {
+      const initialY = wrapY(index * itemHeight);
+      gsap.set(row, { y: initialY });
+      if (labels[index]) {
+        gsap.set(labels[index], {
+          opacity: getOpacityForY(initialY, itemHeight, centerSlot),
+        });
+      }
+    });
+
+    // Respect OS-level reduced motion preference: keep static initial state
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    let stepCount = 0;
+
+    /**
+     * Advance all rows up by one row height and tween each label's opacity
+     * to match its new distance from the centered slot.
+     */
+    function runStep() {
+      stepCount += 1;
+
+      rows.forEach((row, index) => {
+        const targetY = wrapY((index - stepCount) * itemHeight);
+
+        gsap.to(row, {
+          y: `-=${itemHeight}`,
+          duration: transitionSec,
+          ease: 'power2.inOut',
+          modifiers: {
+            y: gsap.utils.unitize((y: string) => wrapY(parseFloat(y))),
+          },
+        });
+
+        if (labels[index]) {
+          gsap.to(labels[index], {
+            opacity: getOpacityForY(targetY, itemHeight, centerSlot),
+            duration: transitionSec,
+            ease: 'power2.inOut',
+          });
+        }
+      });
+    }
+
+    // Repeating GSAP timeline driving the step loop
+    gsap
+      .timeline({
+        repeat: -1,
+        repeatDelay: transitionSec + pauseSec,
+        onRepeat: runStep,
+      })
+      .to({}, { duration: 0.001 });
+  }
+
+  function initAllTickers() {
+    document.querySelectorAll<HTMLElement>('[data-vertical-ticker]').forEach(initTicker);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAllTickers);
+  } else {
+    initAllTickers();
+  }
+  document.addEventListener('astro:page-load', initAllTickers);
+</script>

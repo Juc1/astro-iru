@@ -64,7 +64,8 @@ import { Group, Heading, Section, Text } from 'juc-astro';
 import LottiePlayer from '../components/LottiePlayer.astro';
 import GsapCard from '../components/GsapCard.astro';
 import DrupalWebformContact from '../components/DrupalWebformContact.astro';
-import VerticalTicker from '../components/animations/VerticalTicker.astro';
+// Ported from Drupal theme SDC (`web/themes/custom/irulan/components/animations/vertical-ticker/`)
+import VerticalTicker from '../components/theme/animations/VerticalTicker.astro';
 
 // Import Drupal types and URL helpers
 import { resolveDrupalUrl, type CanvasComponentNode } from './drupal';

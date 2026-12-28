@@ -21,8 +21,6 @@ export interface Props {
   transition_sec?: number;
   /** Hold time in seconds between each animated step. */
   pause_sec?: number;
-  /** CSS color value for the play-triangle indicator on the left. */
-  pointer_color?: string;
   /** Tailwind font-size utility class for the ticker labels. */
   text_size?: string;
 }
@@ -46,7 +44,6 @@ const {
   item_height = 60,
   transition_sec = 0.7,
   pause_sec = 1.3,
-  pointer_color = '#ff58ae',
   text_size = 'text-3xl',
 } = Astro.props;
 
@@ -69,11 +66,12 @@ const viewportHeight = visible_rows * item_height;
   {/* Left column holding the vertically centered play-triangle SVG indicator */}
   <div
     class="flex shrink-0 flex-col justify-center"
-    style={`height: ${viewportHeight}px; color: ${pointer_color};`}
+    style={`height: ${viewportHeight}px;`}
     aria-hidden="true"
   >
-    <svg width="28" height="28" viewBox="0 0 24 24">
-      <polygon points="4,2 22,12 4,22" fill="currentColor"></polygon>
+    {/* Use DaisyUI primary theme token + `.vertical-ticker-pointer` class to match Drupal SDC */}
+    <svg class="vertical-ticker-pointer" width="28" height="28" viewBox="0 0 24 24">
+      <polygon points="4,2 22,12 4,22" fill="var(--color-primary)"></polygon>
     </svg>
   </div>
 

@@ -1,0 +1,90 @@
+---
+/**
+ * @file GsapTextCarousel2.astro
+ * @description Astro port of Drupal theme SDC `irulan:gsap_text_carousel_2` (node--76.html.twig).
+ *
+ * Displays a fixed phrase on the left alongside a GSAP-animated text carousel.
+ */
+
+export interface Props {
+  /** Fixed prefix text displayed on the left. */
+  fixed_text?: string;
+  /** List of rotating words/phrases. */
+  animated_text?: string[];
+}
+
+const {
+  fixed_text = 'We also fly to',
+  animated_text = ['London', 'Paris', 'Tokyo'],
+} = Astro.props;
+---
+
+<div class="gsap-text-carousel-2-wrapper flex min-h-[70vh] md:min-h-screen w-full items-center justify-center px-1 md:p-4">
+  <div class="gsap-text-carousel-2">
+    <div class="gsap-text-carousel-2__fixed">{fixed_text}</div>
+    <div class="gsap-text-carousel-2__animated-container">
+      {animated_text.map((item) => (
+        <div class="gsap-text-carousel-2__animated-item">{item}</div>
+      ))}
+    </div>
+  </div>
+</div>
+
+<style>
+  .gsap-text-carousel-2 {
+    display: inline-flex;
+    align-items: baseline;
+    overflow: hidden;
+    font-size: clamp(1.75rem, 9vw, 96px);
+    line-height: 1.2;
+    gap: 0.25em;
+  }
+
+  .gsap-text-carousel-2__fixed {
+    white-space: nowrap;
+  }
+
+  .gsap-text-carousel-2__animated-container {
+    display: inline-grid;
+    align-items: baseline;
+  }
+
+  .gsap-text-carousel-2__animated-item {
+    grid-area: 1 / 1;
+    opacity: 0;
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  import gsap from 'gsap';
+
+  function initGsapTextCarousel2() {
+    const carousels = document.querySelectorAll<HTMLElement>('.gsap-text-carousel-2');
+    carousels.forEach((carousel) => {
+      if (carousel.dataset.gsapInitialized === 'true') {
+        return;
+      }
+      carousel.dataset.gsapInitialized = 'true';
+
+      const items = carousel.querySelectorAll<HTMLElement>('.gsap-text-carousel-2__animated-item');
+      if (items.length > 0) {
+        gsap.set(items, { yPercent: 100, opacity: 0 });
+        const tl = gsap.timeline({ repeat: -1 });
+
+        items.forEach((item) => {
+          tl.to(item, { yPercent: 0, opacity: 1, duration: 1, ease: 'power2.inOut' })
+            .to(item, { yPercent: -100, opacity: 0, duration: 1, ease: 'power2.inOut', delay: 2 }, '>')
+            .set(item, { yPercent: 100 });
+        });
+      }
+    });
+  }
+
+  document.addEventListener('astro:page-load', initGsapTextCarousel2);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initGsapTextCarousel2);
+  } else {
+    initGsapTextCarousel2();
+  }
+</script>

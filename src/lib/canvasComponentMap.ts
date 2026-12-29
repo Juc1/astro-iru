@@ -33,7 +33,7 @@
  */
 
 // -----------------------------------------------------------------------------
-// 1. IMPORT ASTRO COMPONENTS FROM `daisyui-astro` (1:1 PARITY WITH `daisyui_sdc`)
+// 1. IMPORT ASTRO COMPONENTS FROM CONSOLIDATED `juc-astro` (`juc_sdc` PARITY)
 // -----------------------------------------------------------------------------
 import {
   DaisyBadge,
@@ -48,15 +48,14 @@ import {
   DaisyHeroWithFigure,
   DaisyHeroWithFigureSlots,
   DaisyList,
+  Group,
+  Heading,
+  Section,
+  Text,
   ThemeController,
   ThemeControllerCircles,
   ThemeControllerToggle,
-} from 'daisyui-astro';
-
-// -----------------------------------------------------------------------------
-// 2. IMPORT ASTRO COMPONENTS FROM `juc-astro` (1:1 PARITY WITH `juc_sdc`)
-// -----------------------------------------------------------------------------
-import { Group, Heading, Section, Text } from 'juc-astro';
+} from 'juc-astro';
 
 // -----------------------------------------------------------------------------
 // 3. IMPORT LOCAL ASTRO COMPONENTS (CUSTOM ANIMATIONS & DRUPAL BLOCKS)
@@ -157,25 +156,25 @@ function coerceHeadingLevel(value: any): 1 | 2 | 3 | 4 | 5 | 6 | undefined {
  */
 export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> = {
   // ===========================================================================
-  // DAISYUI SDCs (`daisyui_sdc` -> `daisyui-astro`)
+  // DAISYUI SDCs (`juc_sdc/components/daisyui` -> `juc-astro`)
   // ===========================================================================
 
-  'sdc.daisyui_sdc.daisy-badge': {
+  'sdc.juc_sdc.daisy-badge': {
     component: DaisyBadge,
     slotMap: { content: 'default' },
   },
 
-  'sdc.daisyui_sdc.daisy-button': {
+  'sdc.juc_sdc.daisy-button': {
     component: DaisyButton,
   },
 
-  'sdc.daisyui_sdc.daisy-card-pricing': {
+  'sdc.juc_sdc.daisy-card-pricing': {
     component: DaisyCardPricing,
     slotLayout: 'card-footer',
     slotMap: { footer: 'footer' },
   },
 
-  'sdc.daisyui_sdc.daisy-card-teaser': {
+  'sdc.juc_sdc.daisy-card-teaser': {
     component: DaisyCardTeaser,
     mapProps: (inputs) => {
       const props = cleanEmptyProps(inputs);
@@ -188,11 +187,11 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.daisyui_sdc.daisy-card-testimonial': {
+  'sdc.juc_sdc.daisy-card-testimonial': {
     component: DaisyCardTestimonial,
   },
 
-  'sdc.daisyui_sdc.daisy-card-with-slots': {
+  'sdc.juc_sdc.daisy-card-with-slots': {
     component: DaisyCardWithSlots,
     slotLayout: 'card-actions',
     slotMap: {
@@ -201,12 +200,12 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.daisyui_sdc.daisy-divider': {
+  'sdc.juc_sdc.daisy-divider': {
     component: DaisyDivider,
     slotMap: { content: 'default' },
   },
 
-  'sdc.daisyui_sdc.daisy-drawer': {
+  'sdc.juc_sdc.daisy-drawer': {
     component: DaisyDrawer,
     slotLayout: 'drawer',
     slotMap: {
@@ -216,7 +215,7 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.daisyui_sdc.daisy-hero-centered': {
+  'sdc.juc_sdc.daisy-hero-centered': {
     component: DaisyHeroCentered,
     slotMap: { content: 'default' },
     mapProps: (inputs) => {
@@ -230,7 +229,7 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.daisyui_sdc.daisy-hero-with-figure': {
+  'sdc.juc_sdc.daisy-hero-with-figure': {
     component: DaisyHeroWithFigure,
     mapProps: (inputs) => {
       const props = cleanEmptyProps(inputs);
@@ -242,24 +241,24 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.daisyui_sdc.daisy-hero-with-figure-slots': {
+  'sdc.juc_sdc.daisy-hero-with-figure-slots': {
     component: DaisyHeroWithFigureSlots,
     slotMap: { content: 'default' },
   },
 
-  'sdc.daisyui_sdc.daisy-list': {
+  'sdc.juc_sdc.daisy-list': {
     component: DaisyList,
   },
 
-  'sdc.daisyui_sdc.theme_controller': {
+  'sdc.juc_sdc.theme_controller': {
     component: ThemeController,
   },
 
-  'sdc.daisyui_sdc.theme_controller_circles': {
+  'sdc.juc_sdc.theme_controller_circles': {
     component: ThemeControllerCircles,
   },
 
-  'sdc.daisyui_sdc.theme_controller_toggle': {
+  'sdc.juc_sdc.theme_controller_toggle': {
     component: ThemeControllerToggle,
   },
 

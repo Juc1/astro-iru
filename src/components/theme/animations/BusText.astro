@@ -1,0 +1,155 @@
+---
+/**
+ * @file BusText.astro
+ * @description Astro port of Drupal theme SDC `irulan:bus_text` (node--89.html.twig).
+ *
+ * Displays a static prefix beside a vertically staggered GSAP text carousel.
+ */
+
+export interface Props {
+  /** The static text displayed before the rotating words. */
+  static_text?: string;
+  /** First rotating word. */
+  bus_text_1?: string;
+  /** Second rotating word. */
+  bus_text_2?: string;
+  /** Third rotating word. */
+  bus_text_3?: string;
+  /** Additional CSS/Tailwind classes for the wrapper. */
+  classes?: string;
+}
+
+const {
+  static_text = 'Next stop: ',
+  bus_text_1 = 'New York',
+  bus_text_2 = 'London',
+  bus_text_3 = 'Tokyo',
+  classes = 'text-7xl text-primary',
+} = Astro.props;
+---
+
+<div class={classes}>
+  <div id="bus-text-wrapper">
+    <span class="static-text">{static_text}&nbsp;</span>
+    <span class="bus-text">
+      <div>{bus_text_1}</div>
+      <div>{bus_text_2}</div>
+      <div>{bus_text_3}</div>
+    </span>
+  </div>
+</div>
+
+<style>
+  #bus-text-wrapper {
+    position: relative;
+    border: 8px solid lime;
+    margin: auto;
+    display: flex;
+    justify-content: center;
+    height: 100vh;
+    background: yellow;
+  }
+
+  .bus-text {
+    position: relative;
+    height: 100%;
+  }
+
+  .bus-text div {
+    border: 2px solid red;
+    position: absolute;
+    display: inline-block;
+    white-space: nowrap;
+    visibility: hidden;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+  }
+
+  @media (max-width: 767px) {
+    #bus-text-wrapper {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .bus-text div {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+  }
+</style>
+
+<script>
+  import gsap from 'gsap';
+
+  function initBusText() {
+    const busTextElement = document.querySelector<HTMLElement>('#bus-text-wrapper .bus-text');
+    if (!busTextElement || busTextElement.dataset.busTextInit === 'true') {
+      return;
+    }
+    busTextElement.dataset.busTextInit = 'true';
+
+    const targets = busTextElement.querySelectorAll<HTMLElement>('div');
+    const numberOfTargets = targets.length;
+    if (!numberOfTargets) {
+      return;
+    }
+
+    const duration = 4;
+    const pause = 0.75;
+    const stagger = duration + pause;
+    const repeatDelay = stagger * (numberOfTargets - 1) + pause;
+
+    // Measure max dimensions while briefly visible so the container centers cleanly.
+    let maxWidth = 0;
+    let maxHeight = 0;
+    gsap.set(targets, { visibility: 'visible' });
+
+    targets.forEach((target) => {
+      if (target.offsetWidth > maxWidth) {
+        maxWidth = target.offsetWidth;
+      }
+      if (target.offsetHeight > maxHeight) {
+        maxHeight = target.offsetHeight;
+      }
+    });
+
+    busTextElement.style.width = `${maxWidth}px`;
+    busTextElement.style.height = `${maxHeight}px`;
+
+    gsap.set(busTextElement, { autoAlpha: 1 });
+
+    const animation = gsap.timeline({ repeat: -1 });
+    animation
+      .from(targets, {
+        y: 80,
+        duration,
+        opacity: 0,
+        stagger: {
+          each: stagger,
+          repeat: -1,
+          repeatDelay,
+        },
+      })
+      .to(
+        targets,
+        {
+          y: -80,
+          duration,
+          opacity: 0,
+          stagger: {
+            each: stagger,
+            repeat: -1,
+            repeatDelay,
+          },
+        },
+        stagger
+      );
+  }
+
+  document.addEventListener('astro:page-load', initBusText);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initBusText);
+  } else {
+    initBusText();
+  }
+</script>

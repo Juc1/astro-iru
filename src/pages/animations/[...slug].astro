@@ -31,6 +31,9 @@ import Qatar from '../../components/theme/animations/Qatar.astro';
 import Nyc from '../../components/theme/animations/Nyc.astro';
 import FruitGirlUnified from '../../components/theme/FruitGirlUnified.astro';
 import VerticalTicker from '../../components/theme/animations/VerticalTicker.astro';
+import TextWithMovingGradient from '../../components/theme/animations/TextWithMovingGradient.astro';
+import Statcounter from '../../components/theme/animations/Statcounter.astro';
+import GsapTextCarousel2 from '../../components/theme/animations/GsapTextCarousel2.astro';
 
 /**
  * Builds static routes for all animations.
@@ -162,8 +165,42 @@ const currentSlug = Astro.params.slug;
       <Nyc />
     ) : currentSlug === 'fruit-girl-multi-color' || currentSlug === 'fruitgirl' ? (
       <FruitGirlUnified />
-    ) : currentSlug === 'vertical-ticker' ? (
+    ) : currentSlug === 'vertical-ticker' || currentSlug === 'ticker' ? (
+      // Match both the SDC machine name ('vertical-ticker') and the Drupal node URL alias ('ticker')
       <VerticalTicker />
+    ) : currentSlug === 'text-with-moving-gradient' ? (
+      <TextWithMovingGradient />
+    ) : currentSlug === 'percent-counter' ? (
+      // Matches Drupal node--84.html.twig (.statcounter-sequence with 3 counters)
+      <div class="statcounter-sequence min-h-screen flex flex-col items-center justify-center gap-12 px-6 py-24">
+        <Statcounter
+          start_number={0}
+          end_number={45}
+          suffix="%"
+          classes="text-4xl font-bold text-center"
+          text="of New York residents own a dog"
+        />
+        <Statcounter
+          start_number={0}
+          end_number={45}
+          suffix="%"
+          classes="text-4xl font-bold text-center"
+          text="of New York residents own a dog"
+        />
+        <Statcounter
+          start_number={0}
+          end_number={45}
+          suffix="%"
+          classes="text-4xl font-bold text-center"
+          text="of New York residents own a dog"
+        />
+      </div>
+    ) : currentSlug === 'bus-text-carousel' ? (
+      // Matches Drupal node--76.html.twig (irulan:gsap_text_carousel_2)
+      <GsapTextCarousel2
+        fixed_text="We also fly to"
+        animated_text={['London', 'Paris', 'Tokyo']}
+      />
     ) : (
       <div class="text-center py-12 px-6">
         {/* Fallback container for other animation nodes with standard markup */}

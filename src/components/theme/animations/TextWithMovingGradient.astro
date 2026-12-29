@@ -1,0 +1,144 @@
+---
+/**
+ * @file TextWithMovingGradient.astro
+ * @description Astro port of Drupal theme SDC `irulan:text-with-moving-gradient`.
+ *
+ * Sequentially highlights words with vibrant color gradients against a base tone
+ * using GSAP.
+ */
+
+export interface WordItem {
+  text: string;
+  gradient?: string;
+}
+
+export interface Props {
+  /** List of words or objects with { text, gradient }. */
+  words?: Array<string | WordItem>;
+  /** Display layout: 'vertical' (default, stacked) or 'horizontal'. */
+  layout?: 'vertical' | 'horizontal';
+  /** Additional CSS/Tailwind utility classes for the wrapper. */
+  utility_classes?: string;
+}
+
+const DEFAULT_WORDS: Required<WordItem>[] = [
+  { text: 'Design.', gradient: 'from-[#7928ca] to-[#00dfd8]' },
+  { text: 'Build.', gradient: 'from-[#7928ca] to-[#ff0080]' },
+  { text: 'Launch.', gradient: 'from-[#ff4d4d] to-[#f9cb28]' },
+];
+
+const {
+  words,
+  layout = 'vertical',
+  utility_classes = '',
+} = Astro.props;
+
+// Normalize incoming strings or { text, gradient } objects against DEFAULT_WORDS.
+const items: Required<WordItem>[] =
+  Array.isArray(words) && words.length > 0
+    ? words.map((w, index) => {
+        const fallbackGrad = DEFAULT_WORDS[index % DEFAULT_WORDS.length].gradient;
+        if (typeof w === 'object' && w !== null && 'text' in w) {
+          return {
+            text: w.text,
+            gradient: w.gradient || fallbackGrad,
+          };
+        }
+        return {
+          text: String(w),
+          gradient: fallbackGrad,
+        };
+      })
+    : DEFAULT_WORDS;
+---
+
+<div
+  class:list={[
+    'text-moving-gradient flex min-h-[70vh] md:min-h-screen w-full items-center justify-center p-4',
+    utility_classes,
+  ]}
+>
+  <div
+    class:list={[
+      'words-container flex items-center justify-center text-center font-black tracking-tight select-none text-6xl sm:text-7xl md:text-8xl lg:text-9xl leading-[0.95]',
+      layout === 'horizontal'
+        ? 'flex-col md:flex-row gap-4 md:gap-10'
+        : 'flex-col gap-1 sm:gap-2 md:gap-4',
+    ]}
+  >
+    {
+      items.map((item) => (
+        <div class="word-row relative inline-block">
+          {/* Base text layer */}
+          <span class="word-base block text-base-content/25 transition-colors duration-300">
+            {item.text}
+          </span>
+          {/* Gradient overlay layer */}
+          <span
+            class:list={[
+              'word-gradient absolute inset-0 block bg-gradient-to-r bg-clip-text text-transparent opacity-0 pointer-events-none',
+              item.gradient,
+            ]}
+          >
+            {item.text}
+          </span>
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&display=swap');
+
+  .text-moving-gradient {
+    font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+</style>
+
+<script>
+  import gsap from 'gsap';
+
+  function initMovingGradient() {
+    const containers = document.querySelectorAll<HTMLElement>('.text-moving-gradient');
+
+    containers.forEach((container) => {
+      if (container.dataset.gradientInitialized === 'true') {
+        return;
+      }
+      container.dataset.gradientInitialized = 'true';
+
+      const gradientLayers = container.querySelectorAll<HTMLElement>('.word-gradient');
+      const baseLayers = container.querySelectorAll<HTMLElement>('.word-base');
+      const count = gradientLayers.length;
+
+      if (count < 2) {
+        return;
+      }
+
+      // Initial state: first word is highlighted, others are dimmed
+      gsap.set(gradientLayers, { opacity: 0 });
+      gsap.set(baseLayers, { opacity: 0.25 });
+      gsap.set(gradientLayers[0], { opacity: 1 });
+      gsap.set(baseLayers[0], { opacity: 1 });
+
+      const tl = gsap.timeline({ repeat: -1 });
+
+      for (let i = 0; i < count; i++) {
+        const next = (i + 1) % count;
+        // Hold current highlight for 1.8s, then smoothly crossfade over 1.2s
+        tl.to(gradientLayers[i], { opacity: 0, duration: 1.2, ease: 'power2.inOut', delay: 1.8 })
+          .to(baseLayers[i], { opacity: 0.25, duration: 1.2, ease: 'power2.inOut' }, '<')
+          .to(gradientLayers[next], { opacity: 1, duration: 1.2, ease: 'power2.inOut' }, '<')
+          .to(baseLayers[next], { opacity: 1, duration: 1.2, ease: 'power2.inOut' }, '<');
+      }
+    });
+  }
+
+  document.addEventListener('astro:page-load', initMovingGradient);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMovingGradient);
+  } else {
+    initMovingGradient();
+  }
+</script>

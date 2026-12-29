@@ -1,0 +1,185 @@
+---
+/**
+ * @file Statcounter.astro
+ * @description Astro port of Drupal theme SDC `irulan:statcounter`.
+ *
+ * Animates a numeric counter from `start_number` to `end_number` when scrolled
+ * into view, supporting both standalone `.statcounter` elements and sequenced
+ * `.statcounter-sequence` groups.
+ */
+
+export interface Props {
+  /** The starting number for the counter. */
+  start_number?: number;
+  /** The ending number for the counter. */
+  end_number?: number;
+  /** Optional prefix displayed before the number. */
+  prefix?: string;
+  /** Optional suffix displayed after the number. */
+  suffix?: string;
+  /** Additional CSS/Tailwind classes for the wrapper. */
+  classes?: string;
+  /** Optional descriptive text displayed below the counter. */
+  text?: string;
+}
+
+const {
+  start_number = 0,
+  end_number = 100,
+  prefix = '',
+  suffix = '',
+  classes = '',
+  text = '',
+} = Astro.props;
+---
+
+<div
+  class:list={['statcounter', classes]}
+  data-start-number={start_number}
+  data-end-number={end_number}
+  data-prefix={prefix}
+  data-suffix={suffix}
+>
+  <span class="counter-display">{prefix}{start_number}{suffix}</span>
+  {text && <div class="statcounter-text">{text}</div>}
+</div>
+
+<style is:global>
+  /* Hide subsequent counters in a sequence until the previous counter completes. */
+  .statcounter-sequence .statcounter:not(:first-child) {
+    opacity: 0;
+    visibility: hidden;
+  }
+</style>
+
+<script>
+  import gsap from 'gsap';
+
+  interface ParsedCounter {
+    startNumber: number;
+    endNumber: number;
+    prefix: string;
+    suffix: string;
+    counterDisplay: HTMLElement;
+  }
+
+  function parseCounter(element: HTMLElement): ParsedCounter | null {
+    const startNumber = parseInt(element.dataset.startNumber ?? '', 10);
+    const endNumber = parseInt(element.dataset.endNumber ?? '', 10);
+    const prefix = element.dataset.prefix || '';
+    const suffix = element.dataset.suffix || '';
+    const counterDisplay = element.querySelector<HTMLElement>('.counter-display');
+
+    if (Number.isNaN(startNumber) || Number.isNaN(endNumber) || !counterDisplay) {
+      return null;
+    }
+
+    return { startNumber, endNumber, prefix, suffix, counterDisplay };
+  }
+
+  function initStatcounters() {
+    // Sequenced statcounters: each subsequent counter fades in and runs after the previous completes.
+    document.querySelectorAll<HTMLElement>('.statcounter-sequence').forEach((sequence) => {
+      if (sequence.dataset.statcounterInit === 'true') {
+        return;
+      }
+      sequence.dataset.statcounterInit = 'true';
+
+      const items = Array.from(sequence.querySelectorAll<HTMLElement>('.statcounter'));
+      if (!items.length) {
+        return;
+      }
+
+      const observer = new IntersectionObserver(
+        (entries, obs) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) {
+              return;
+            }
+
+            const tl = gsap.timeline();
+
+            items.forEach((element, index) => {
+              const data = parseCounter(element);
+              if (!data) {
+                return;
+              }
+
+              if (index > 0) {
+                tl.to(element, {
+                  autoAlpha: 1,
+                  duration: 1.8,
+                  ease: 'sine.inOut',
+                });
+              }
+
+              const counter = { value: data.startNumber };
+              tl.to(
+                counter,
+                {
+                  value: data.endNumber,
+                  duration: 2,
+                  snap: { value: 1 },
+                  onUpdate: () => {
+                    data.counterDisplay.textContent = `${data.prefix}${counter.value}${data.suffix}`;
+                  },
+                },
+                index > 0 ? '<' : undefined
+              );
+            });
+
+            obs.unobserve(sequence);
+          });
+        },
+        { threshold: 0.1 }
+      );
+
+      observer.observe(sequence);
+    });
+
+    // Standalone statcounters (not inside a .statcounter-sequence wrapper).
+    document.querySelectorAll<HTMLElement>('.statcounter').forEach((element) => {
+      if (element.closest('.statcounter-sequence') || element.dataset.statcounterInit === 'true') {
+        return;
+      }
+      element.dataset.statcounterInit = 'true';
+
+      const data = parseCounter(element);
+      if (!data) {
+        return;
+      }
+
+      const observer = new IntersectionObserver(
+        (entries, obs) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) {
+              return;
+            }
+
+            const counter = { value: data.startNumber };
+            gsap.to(counter, {
+              value: data.endNumber,
+              duration: 2,
+              snap: { value: 1 },
+              onUpdate: () => {
+                data.counterDisplay.textContent = `${data.prefix}${counter.value}${data.suffix}`;
+              },
+            });
+
+            obs.unobserve(element);
+          });
+        },
+        { threshold: 0.5 }
+      );
+
+      observer.observe(element);
+    });
+  }
+
+  document.addEventListener('astro:page-load', initStatcounters);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initStatcounters);
+  } else {
+    initStatcounters();
+  }
+</script>

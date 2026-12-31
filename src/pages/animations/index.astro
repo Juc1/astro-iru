@@ -23,14 +23,17 @@
 import BaseHead from '../../components/BaseHead.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
-import { getAnimations, type AnimationItem } from '../../lib/drupal';
+import { getNodes, type AstroNode } from '../../lib/drupal';
+import type { AnimationFields } from '../../layouts/AnimationLayout.astro';
 
-// Fetch all published animation nodes from Drupal JSON:API backend
-const animations: AnimationItem[] = await getAnimations();
+// Fetch all published animation nodes directly from `/api/astro/nodes/animation`
+const animations: AstroNode<AnimationFields>[] = await getNodes<AnimationFields>('animation', {
+  sort: '-created',
+});
 
 // Page metadata
 const pageTitle = 'Animations & Motion Art | Irulan Media';
-const pageDescription = 'Explore bespoke SVG vector animations, typographic motion, and GSAP timelines decoupled from Drupal 11 SDCs into Astro.';
+const pageDescription = 'SVG vector and text animations...';
 
 /**
  * Extracts a concise plain-text excerpt from rich body HTML.
@@ -80,73 +83,82 @@ function getExcerpt(html: string, maxLength = 120): string {
       -->
       {animations.length > 0 ? (
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-          {animations.map((item) => (
-            <article class="card bg-base-200 border border-base-300 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between rounded-2xl overflow-hidden group">
-              <!-- Card Media / Preview Thumbnail -->
-              <a href={`/animations/${item.slug}`} class="block overflow-hidden aspect-[3/2] bg-base-300 relative">
-                {item.thumbnailUrl ? (
-                  <img
-                    src={item.thumbnailUrl}
-                    alt={item.thumbnailAlt || item.title}
-                    class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div class="w-full h-full flex flex-col items-center justify-center p-6 bg-gradient-to-br from-base-200 to-base-300 text-base-content/60 group-hover:text-primary transition-colors">
-                    {/* Stylized vector icon placeholder when no thumbnail image is uploaded */}
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mb-2 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                      <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                    </svg>
-                    <span class="text-xs uppercase tracking-wider font-semibold">Motion SDC</span>
-                  </div>
-                )}
+          {animations.map((item) => {
+            // Strip any leading `animations/` prefix from the Drupal path alias
+            const itemSlug = item.slug.replace(/^animations\//, '');
+            const thumbnail = item.fields.field_thumbnail;
+            const category = item.fields.field_tax;
+            const itemTheme = item.fields.field_daisyui_theme;
+            const bodyHtml = item.fields.body || '';
 
-                {/* Optional category badge overlay */}
-                {item.category && (
-                  <span class="absolute top-3 left-3 badge badge-primary shadow-sm text-xs font-medium">
-                    {item.category.name}
-                  </span>
-                )}
-              </a>
+            return (
+              <article class="card bg-base-200 border border-base-300 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between rounded-2xl overflow-hidden group">
+                <!-- Card Media / Preview Thumbnail -->
+                <a href={`/animations/${itemSlug}`} class="block overflow-hidden aspect-[3/2] bg-base-300 relative">
+                  {thumbnail?.url ? (
+                    <img
+                      src={thumbnail.url}
+                      alt={thumbnail.alt || item.title}
+                      class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div class="w-full h-full flex flex-col items-center justify-center p-6 bg-gradient-to-br from-base-200 to-base-300 text-base-content/60 group-hover:text-primary transition-colors">
+                      {/* Stylized vector icon placeholder when no thumbnail image is uploaded */}
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mb-2 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                      </svg>
+                      <span class="text-xs uppercase tracking-wider font-semibold">Motion SDC</span>
+                    </div>
+                  )}
 
-              <!-- Card Body Content -->
-              <div class="card-body p-6 flex flex-col flex-grow justify-between">
-                <div>
-                  <div class="flex items-center justify-between text-xs text-base-content/60 mb-2">
-                    {item.formattedDate && <time>{item.formattedDate}</time>}
-                    {item.theme && item.theme !== 'irulan' && (
-                      <span class="badge badge-outline badge-xs uppercase font-mono">{item.theme}</span>
+                  {/* Optional category badge overlay */}
+                  {category && (
+                    <span class="absolute top-3 left-3 badge badge-primary shadow-sm text-xs font-medium">
+                      {category.name}
+                    </span>
+                  )}
+                </a>
+
+                <!-- Card Body Content -->
+                <div class="card-body p-6 flex flex-col flex-grow justify-between">
+                  <div>
+                    <div class="flex items-center justify-between text-xs text-base-content/60 mb-2">
+                      {item.formattedDate && <time>{item.formattedDate}</time>}
+                      {itemTheme && itemTheme !== 'irulan' && (
+                        <span class="badge badge-outline badge-xs uppercase font-mono">{itemTheme}</span>
+                      )}
+                    </div>
+
+                    <h2 class="card-title text-xl font-bold text-base-content group-hover:text-primary transition-colors">
+                      <a href={`/animations/${itemSlug}`}>
+                        {item.title}
+                      </a>
+                    </h2>
+
+                    {bodyHtml && (
+                      <p class="mt-2 text-sm text-base-content/70 leading-relaxed">
+                        {getExcerpt(bodyHtml, 110)}
+                      </p>
                     )}
                   </div>
 
-                  <h2 class="card-title text-xl font-bold text-base-content group-hover:text-primary transition-colors">
-                    <a href={`/animations/${item.slug}`}>
-                      {item.title}
+                  <!-- Action Button Link -->
+                  <div class="card-actions justify-end mt-6 pt-4 border-t border-base-300/60">
+                    <a
+                      href={`/animations/${itemSlug}`}
+                      class="btn btn-sm btn-outline btn-primary gap-1 group-hover:btn-primary"
+                    >
+                      View Animation
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                      </svg>
                     </a>
-                  </h2>
-
-                  {item.bodyHtml && (
-                    <p class="mt-2 text-sm text-base-content/70 leading-relaxed">
-                      {getExcerpt(item.bodyHtml, 110)}
-                    </p>
-                  )}
+                  </div>
                 </div>
-
-                <!-- Action Button Link -->
-                <div class="card-actions justify-end mt-6 pt-4 border-t border-base-300/60">
-                  <a
-                    href={`/animations/${item.slug}`}
-                    class="btn btn-sm btn-outline btn-primary gap-1 group-hover:btn-primary"
-                  >
-                    View Animation
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                    </svg>
-                  </a>
-                </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div class="text-center py-16 bg-base-200 rounded-2xl border border-base-300">

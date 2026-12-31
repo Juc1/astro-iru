@@ -11,28 +11,28 @@
  *   featured image, PhotoSwipe gallery asset, tags, and formatted body content.
  */
 
-// Import the Irulan ArticleLayout component
-import ArticleLayout from '../../layouts/ArticleLayout.astro';
-// Import the Drupal JSON:API client function and Article type definition
-import { getArticles, type Article } from '../../lib/drupal';
+// Import the Irulan ArticleLayout component and shared ArticleFields schema
+import ArticleLayout, { type ArticleFields } from '../../layouts/ArticleLayout.astro';
+// Import the generic Drupal node fetcher (`json_normaliser_for_astro`)
+import { getNodes, type AstroNode } from '../../lib/drupal';
 
 /**
  * Generates static pages for all published Drupal articles during Astro SSG build.
- * Maps each article's clean slug to the route parameter.
+ * Fetches pre-normalised articles from `/api/astro/nodes/article` and strips any
+ * leading `blog/` alias prefix so routes mount cleanly under `/blog/[...slug]`.
  */
 export async function getStaticPaths() {
-	// Fetch all published articles from Drupal via JSON:API
-	const posts = await getArticles();
+	const posts = await getNodes<ArticleFields>('article', { sort: '-created' });
 
 	return posts.map((post) => ({
-		params: { slug: post.slug },
+		params: { slug: post.slug.replace(/^blog\//, '') },
 		props: post,
 	}));
 }
 
-type Props = Article;
+type Props = AstroNode<ArticleFields>;
 
-// Retrieve the normalized article passed as a prop from getStaticPaths
+// Retrieve the pre-normalised article node passed from getStaticPaths
 const post = Astro.props;
 ---
 

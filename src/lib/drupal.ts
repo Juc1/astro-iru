@@ -1,76 +1,29 @@
 /**
  * =============================================================================
- * REUSABLE DRUPAL JSON:API CLIENT & NORMALIZER TEMPLATE (IRULAN PROJECT)
+ * UNIVERSAL DRUPAL CLIENT FOR `json_normaliser_for_astro` (SITE-AGNOSTIC)
  * =============================================================================
- * 
- * File: src/lib/drupal-starter.template.ts
- * Purpose: Universal, production-ready TypeScript client and normalization layer
- *          connecting the Astro frontend to the Drupal 11 backend (Irulan) via JSON:API.
- * 
- * Configured using findings from the Drupal Site Audit Report:
- *   - Generated: 2026-11-11
- *   - Drupal Core: 11.4.12
- *   - PHP: 8.3.30
- *   - Database: MariaDB (mysql)
- *   - Default Theme: irulan (SDC provider)
- *   - Total Content Nodes: 93 nodes across 5 content types
- * 
- * How to use for this project:
- *   1. This file contains all calibrated types and endpoints for the Irulan Drupal site.
- *   2. Copy or import from this file into `src/lib/drupal.ts` when building pages.
- *   3. Ensure `DRUPAL_BASE_URL` is configured in your `.env` (defaults to https://irulan.ddev.site).
- * 
- * =============================================================================
- * DETECTED DRUPAL SITE CONFIGURATION (FROM AUDIT REPORT)
- * =============================================================================
- * 
- * 1. BACKEND ORIGIN:
- *    - Development: "https://irulan.ddev.site"
- *    - Production: Configurable via DRUPAL_BASE_URL in .env / Cloudflare Pages
- * 
- * 2. CONTENT TYPES & NODES (Audit Section 2):
- *    - `node/page` (Basic page) - 42 nodes
- *        * Attributes: title, body (text_with_summary), path.alias
- *    - `node/animation` (Animation) - 27 nodes
- *        * Attributes: title, body, field_daisyui_theme (list_string), path.alias
- *        * Relationships: field_thumbnail (file--file), field_tax (taxonomy_term--tags)
- *    - `node/article` (Article / Blog) - 15 nodes
- *        * Attributes: title, body, path.alias, created
- *        * Relationships: field_image (file--file), field_my_photoswipe (file--file), field_tags
- *    - `node/portfolio` (Portfolio) - 7 nodes
- *        * Attributes: title, field_description (text_long), field_link (link), path.alias
- *        * Relationships: field_image (file--file)
- *    - `node/video_tag` (Video tag) - 2 nodes
- *        * Attributes: title, body, path.alias
- *        * Relationships: field_video_file (file--file)
- * 
- * 3. FILE & MEDIA ARCHITECTURE:
- *    - In this installation, image and file fields (field_image, field_thumbnail,
- *      field_video_file, field_my_photoswipe) point directly to `file--file` entities
- *      rather than nested media entities. The helper `resolveFileUrl()` supports both direct
- *      file references and media wrappers.
- *    - Include parameter for queries:
- *        * Articles: `?include=field_image,field_tags`
- *        * Animations: `?include=field_thumbnail,field_tax`
- *        * Portfolio: `?include=field_image`
- *        * Video Tags: `?include=field_video_file`
- * 
- * 4. ROUTING & PATHAUTO:
- *    - Clean path aliases are stored in `attributes.path.alias`.
- *    - Article slugs: strip leading `/` and `/blog/` prefix when matching blog routes.
- *    - Static pages / generic routes: match against sanitized `path.alias`.
- * 
- * 5. MENUS & TAXONOMY (Audit Section 6):
- *    - Menus: `main` (4 links active)
- *    - Vocabularies: `tags` (2 terms), `logo_colour` (1 term)
- * 
- * =============================================================================
- * TABLE OF CONTENTS:
- *   1. Core Configuration & Environment
- *   2. Universal Helper Utilities (File resolution, Media, HTML image rewriter, Fetcher)
- *   3. Entity Interfaces & Normalizers (Animation, Article, Page, Portfolio, VideoTag)
- *   4. Exported Data Fetching Functions (Called by Astro pages & getStaticPaths)
- * =============================================================================
+ *
+ * @file src/lib/drupal.ts
+ * @description Reusable, zero-normalisation TypeScript client connecting any
+ *              Astro frontend to a Drupal 10/11 backend running the custom
+ *              `json_normaliser_for_astro` module (plus Drupal Core's native
+ *              Linkset Menu API).
+ *
+ * ZERO SITE-SPECIFIC CODE:
+ * - Contains NO hardcoded content types (no `article`, `animation`, `portfolio`)
+ *   and NO hardcoded field names.
+ * - Contains NO client-side JSON:API `included[]` joins, URL/HTML image
+ *   rewriting, Canvas tree construction, or pagination loops — all of that is
+ *   handled server-side by Drupal's `json_normaliser_for_astro` module.
+ * - Drop this exact file into any future Drupal-to-Astro project!
+ *
+ * ENDPOINTS CONSUMED:
+ * 1. `GET /api/astro/canvas-pages`         -> All published Canvas pages + trees
+ * 2. `GET /api/astro/canvas-pages/{id}`    -> Single published Canvas page
+ * 3. `GET /api/astro/nodes`                -> Dynamic discovery of content types
+ * 4. `GET /api/astro/nodes/{bundle}`       -> All published nodes of any bundle
+ * 5. `GET /api/astro/nodes/{bundle}/{nid}` -> Single published node
+ * 6. `GET /system/menu/{menu}/linkset`     -> Drupal Core Decoupled Menus API
  */
 
 // =============================================================================
@@ -78,158 +31,258 @@
 // =============================================================================
 
 /**
- * Base URL of the Drupal 11 backend.
- * Reads from `.env` in local development (`DRUPAL_BASE_URL=http://irulan.ddev.site`)
- * or Cloudflare environment variables in production. Falls back to the live
- * Cloudways Drupal site (`https://irulan.media`) so cloud builds work even if
- * `DRUPAL_BASE_URL` is not explicitly set.
- * Strips any trailing slashes to prevent double-slash path errors.
+ * Base URL of the Drupal 10/11 backend (no trailing slash).
+ * Reads `DRUPAL_BASE_URL` from `astro/.env` locally (`http://irulan.ddev.site`)
+ * or Cloudflare Workers Builds env vars in production.
  */
 export const DRUPAL_BASE_URL: string = (
   import.meta.env.DRUPAL_BASE_URL || 'https://irulan.media'
 ).replace(/\/+$/, '');
 
-// =============================================================================
-// 2. UNIVERSAL HELPER UTILITIES
-// =============================================================================
-
 /**
- * Converts any relative Drupal path (e.g. `/sites/default/files/image.jpg`)
- * into an absolute URL pointing to the Drupal host.
- * 
- * @param url - Relative path or absolute URL
- * @returns Fully qualified absolute URL or undefined
+ * Converts a relative Drupal asset path (e.g. `/modules/...` or `/sites/default/files/...`)
+ * into an absolute URL pointing to `DRUPAL_BASE_URL`, leaving already-absolute URLs untouched.
+ *
+ * Useful for component-level asset paths such as Lottie JSON files referenced in
+ * `canvasComponentMap.ts`.
  */
 export function resolveDrupalUrl(url: string | undefined | null): string | undefined {
   if (!url) return undefined;
-  if (url.startsWith('http://') || url.startsWith('https://')) {
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('//')) {
     return url;
   }
   const cleanPath = url.startsWith('/') ? url : `/${url}`;
   return `${DRUPAL_BASE_URL}${cleanPath}`;
 }
 
+// =============================================================================
+// 2. UNIVERSAL TYPES (CANVAS, SCHEMA-DRIVEN NODES, AND MENUS)
+// =============================================================================
+
 /**
- * Rewrites relative image paths inside Drupal WYSIWYG / CKEditor HTML bodies
- * so that embedded `src="/sites/default/files/..."` tags point to the Drupal host.
- * 
- * @param html - Formatted HTML string from Drupal body / long-text fields
- * @returns Sanitized HTML string with absolute image source URLs
+ * Standard collection response envelope returned by `json_normaliser_for_astro`.
  */
-export function rewriteHtmlImages(html: string | undefined | null): string {
-  if (!html) return '';
-  return html.replace(
-    /src=["'](\/sites\/default\/files\/[^"']+)["']/g,
-    `src="${DRUPAL_BASE_URL}$1"`
-  );
+export interface AstroApiCollectionResponse<T> {
+  /** Pre-normalised array of entities ready for Astro consumption. */
+  data: T[];
+  /** Diagnostic & pagination metadata emitted by Drupal. */
+  meta?: {
+    bundle?: string;
+    count?: number;
+    total?: number;
+    limit?: number;
+    offset?: number;
+    sort?: string;
+    apiVersion?: string;
+    entityType?: string;
+    canvasAvailable?: boolean;
+  };
 }
 
 /**
- * Universal file entity resolver.
- * Handles both direct file references (type `file--file`, common in Irulan)
- * and nested Media entity references (`media--image` -> `file--file`).
- * 
- * @param relationshipData - The relationship object from the node (e.g. `relationships.field_image.data`)
- * @param included - The raw JSON:API `included` array
- * @returns Absolute URL to the file or undefined
+ * Standard single-entity response envelope returned by `json_normaliser_for_astro`.
  */
-export function resolveFileUrl(
-  relationshipData: { id?: string; type?: string } | undefined | null,
-  included: any[] = []
-): string | undefined {
-  if (!relationshipData?.id || !Array.isArray(included)) {
-    return undefined;
-  }
-
-  // Case A: The relationship directly references a file entity (type: 'file--file')
-  if (relationshipData.type === 'file--file') {
-    const fileEntity = included.find(
-      (item) => item.id === relationshipData.id && item.type === 'file--file'
-    );
-    if (fileEntity?.attributes?.uri?.url) {
-      return resolveDrupalUrl(fileEntity.attributes.uri.url);
-    }
-  }
-
-  // Case B: The relationship references a Media entity (type: 'media--image', etc.)
-  if (relationshipData.type?.startsWith('media--')) {
-    const mediaEntity = included.find(
-      (item) => item.id === relationshipData.id && item.type === relationshipData.type
-    );
-    if (mediaEntity?.relationships) {
-      // Common media-to-file field names in Drupal
-      const mediaFileRef =
-        mediaEntity.relationships.field_media_image?.data ||
-        mediaEntity.relationships.field_media_file?.data ||
-        mediaEntity.relationships.field_media_video_file?.data ||
-        mediaEntity.relationships.image?.data;
-
-      if (mediaFileRef?.id) {
-        const fileEntity = included.find(
-          (item) => item.id === mediaFileRef.id && item.type === 'file--file'
-        );
-        if (fileEntity?.attributes?.uri?.url) {
-          return resolveDrupalUrl(fileEntity.attributes.uri.url);
-        }
-      }
-    }
-  }
-
-  return undefined;
+export interface AstroApiSingleResponse<T> {
+  /** Pre-normalised entity object ready for Astro consumption. */
+  data: T;
+  /** Diagnostic metadata emitted by Drupal. */
+  meta?: {
+    bundle?: string;
+    apiVersion?: string;
+    entityType?: string;
+  };
 }
 
 /**
- * Resolves an entity reference taxonomy term from the JSON:API `included` array.
- * 
- * @param termRelationship - The relationship data pointing to a taxonomy term
- * @param included - The raw JSON:API `included` array
- * @returns Object with term name and id, or undefined
+ * Recursive tree node representing one Drupal Canvas component instance
+ * and all of its nested slot children (pre-built by Drupal).
  */
-export function resolveTaxonomyTerm(
-  termRelationship: { id?: string; type?: string } | undefined | null,
-  included: any[] = []
-): { id: string; name: string } | undefined {
-  if (!termRelationship?.id || !Array.isArray(included)) {
-    return undefined;
-  }
-
-  const termEntity = included.find(
-    (item) => item.id === termRelationship.id && item.type?.startsWith('taxonomy_term--')
-  );
-
-  if (termEntity) {
-    return {
-      id: termEntity.id,
-      name: termEntity.attributes?.name || 'Uncategorized',
-    };
-  }
-
-  return undefined;
+export interface CanvasComponentNode {
+  /** Unique UUID of this component instance. */
+  uuid: string;
+  /** Full Drupal plugin ID (e.g. `sdc.juc_sdc.heading`, `block.webform_block`). */
+  componentId: string;
+  /** Parent component UUID, or `null` for top-level root components. */
+  parentUuid: string | null;
+  /** Named slot on the parent component, or `null` for root components. */
+  slot: string | null;
+  /** Optional editor label set inside Drupal Canvas. */
+  label?: string | null;
+  /** Pre-normalised component props (resolved media URLs, rewritten HTML). */
+  inputs: Record<string, any>;
+  /** Direct child component nodes grouped by their Drupal slot name. */
+  childrenBySlot: Record<string, CanvasComponentNode[]>;
 }
+
+/**
+ * Pre-normalised Drupal Canvas Page entity returned by `/api/astro/canvas-pages`.
+ */
+export interface CanvasPage {
+  /** Drupal entity UUID. */
+  id: string;
+  /** Numeric Drupal Canvas page ID. */
+  internalId: number;
+  /** Page title. */
+  title: string;
+  /** Optional meta description. */
+  description: string;
+  /** Clean route slug without leading/trailing slashes (e.g. `services`). */
+  slug: string;
+  /** Original Drupal path alias with leading slash (e.g. `/services`). */
+  pathAlias: string;
+  /** ISO 8601 creation timestamp. */
+  created: string;
+  /** ISO 8601 last-updated timestamp. */
+  changed: string;
+  /** Ordered root-level Canvas component nodes with nested `childrenBySlot`. */
+  tree: CanvasComponentNode[];
+}
+
+/**
+ * Content type summary returned by `GET /api/astro/nodes`.
+ */
+export interface AstroNodeBundleSummary {
+  /** Drupal content type machine name (e.g. `article`, `portfolio`). */
+  bundle: string;
+  /** Human-readable content type label. */
+  label: string;
+  /** Content type description from Drupal configuration. */
+  description: string;
+  /** Number of published, publicly accessible nodes of this content type. */
+  publishedCount: number;
+  /** Ready-to-fetch endpoint path (e.g. `/api/astro/nodes/article`). */
+  endpoint: string;
+}
+
+/**
+ * Normalised Drupal `image` field value emitted by `FieldNormaliser`.
+ */
+export interface AstroImageField {
+  url: string;
+  alt: string;
+  title: string;
+  width: number | null;
+  height: number | null;
+  filename: string;
+  mimeType: string;
+}
+
+/**
+ * Normalised Drupal `file` field value emitted by `FieldNormaliser`.
+ */
+export interface AstroFileField {
+  url: string;
+  description: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+}
+
+/**
+ * Normalised Drupal `taxonomy_term` entity reference emitted by `FieldNormaliser`.
+ */
+export interface AstroTaxonomyTerm {
+  id: string;
+  tid: number;
+  name: string;
+  vocabulary: string;
+}
+
+/**
+ * Normalised Drupal `link` field value emitted by `FieldNormaliser`.
+ */
+export interface AstroLinkField {
+  uri: string;
+  title: string;
+}
+
+/**
+ * Universal pre-normalised Drupal Node returned by `/api/astro/nodes/{bundle}`.
+ * Works identically for ANY Drupal content type on ANY site.
+ */
+export interface AstroNode<TFields = Record<string, any>> {
+  /** Drupal entity UUID. */
+  id: string;
+  /** Numeric Drupal node ID. */
+  nid: number;
+  /** Content type machine name (e.g. `article`, `animation`, `portfolio`). */
+  bundle: string;
+  /** Node title. */
+  title: string;
+  /** Clean route slug (Pathauto alias trimmed of slashes, or title fallback). */
+  slug: string;
+  /** Original Drupal URL alias with leading slash (e.g. `/blog/my-post`). */
+  pathAlias: string;
+  /** Entity language code (e.g. `en`). */
+  langcode: string;
+  /** ISO 8601 creation timestamp. */
+  created: string;
+  /** ISO 8601 last-updated timestamp. */
+  changed: string;
+  /** Human-readable creation date formatted by Drupal (e.g. `November 15, 2026`). */
+  formattedDate: string;
+  /** Schema-driven map of all public bundle fields keyed by Drupal field name. */
+  fields: TFields;
+}
+
+/**
+ * Optional query parameters accepted by `GET /api/astro/nodes/{bundle}`.
+ */
+export interface AstroNodeQueryOptions {
+  sort?: '-created' | 'created' | '-changed' | 'changed' | 'title' | '-title' | 'nid' | '-nid';
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * Navigation item returned by Drupal Core's Linkset Menu API (RFC 9264).
+ */
+export interface MenuItem {
+  /** Unique menu link identifier or URL path. */
+  id: string;
+  /** Human-readable menu title (e.g. `Services`, `Portfolio`). */
+  title: string;
+  /** Resolved relative URL or route path (e.g. `/services`, `/animations`). */
+  url: string;
+  /** Optional hierarchy level path for nested sub-menus. */
+  hierarchy?: string[];
+}
+
+// =============================================================================
+// 3. SHARED TRANSPORT LAYER (BUILD CACHE, DIAGNOSTICS, FAIL-FAST PROTECTION)
+// =============================================================================
 
 /**
  * In-memory request cache used ONLY during static production builds (`astro build`).
  *
- * WHY WE CACHE DURING `astro build` (AND NOT IN `astro dev`):
- * - During `astro build`, shared components like `HeaderMenu.astro` invoke `getMainMenu()`
- *   on every generated HTML page (20+ pages in <1 second), and listing/wildcard routes
- *   can fetch the same JSON:API collections more than once.
- * - Sending 25–30 simultaneous burst requests to Cloudways from a single cloud CI IP
- *   (Cloudflare Workers Builds) can trigger origin Bot Protection / Imunify360 `403` blocks.
- * - Caching the in-flight Promise per URL reduces an entire static build to ~5 total HTTP
- *   requests (one per unique Drupal endpoint) and speeds up builds.
- * - In `astro dev` (`import.meta.env.DEV === true`), caching is bypassed so every browser
- *   refresh always fetches live edits immediately from local DDEV Drupal.
+ * - During `astro build` (`!import.meta.env.DEV`), shared components such as
+ *   `HeaderMenu.astro` request the same Drupal endpoint once per generated page.
+ *   Caching the in-flight Promise collapses an entire static build to ~1 HTTP
+ *   request per unique endpoint, preventing origin rate-limit / Bot Protection
+ *   bursts and speeding up Cloudflare Workers Builds.
+ * - During `astro dev` (`import.meta.env.DEV`), caching is bypassed so browser
+ *   refreshes always show live edits immediately from local DDEV Drupal.
  */
 const buildFetchCache = new Map<string, Promise<any>>();
 
 /**
- * Formats diagnostic metadata from a failed HTTP response (`server`, `cf-mitigated`,
- * `cf-ray`, and a short body snippet) so CI / Cloudflare Workers build logs immediately
- * show whether a 403/5xx came from Cloudflare WAF, Cloudways origin, or Drupal itself.
- *
- * @param response - Non-OK Fetch API Response object
- * @returns Compact one-line diagnostic string safe for build logs
+ * Abort static production builds (`astro build`) immediately on Drupal HTTP or
+ * network failures so Cloudflare Workers Builds keeps the previous working
+ * deployment live instead of overwriting the site with empty pages.
+ * In local dev (`astro dev`), log warnings and fall back to `null` / `[]`.
+ */
+const FAIL_ON_DRUPAL_ERROR = !import.meta.env.DEV;
+
+/**
+ * Standard browser User-Agent header so origin bot-protection firewalls
+ * (e.g. Imunify360 on Cloudways) do not flag headless CI fetch requests.
+ */
+const BROWSER_USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+/**
+ * Formats diagnostic metadata (`server`, `cf-mitigated`, `cf-ray`, body snippet)
+ * from a failed HTTP response so CI build logs pinpoint the failure source fast.
  */
 async function formatHttpErrorDetails(response: Response): Promise<string> {
   const server = response.headers.get('server') || 'unknown';
@@ -239,13 +292,12 @@ async function formatHttpErrorDetails(response: Response): Promise<string> {
   let bodySnippet = '';
   try {
     const rawText = await response.text();
-    // Collapse whitespace and cap length to keep build logs readable
     const cleanText = rawText.replace(/\s+/g, ' ').trim();
     if (cleanText) {
       bodySnippet = cleanText.length > 200 ? `${cleanText.slice(0, 200)}...` : cleanText;
     }
   } catch {
-    // Ignore body read errors on aborted/empty streams
+    // Ignore body read errors on aborted or empty streams.
   }
 
   const parts = [`server=${server}`];
@@ -257,32 +309,19 @@ async function formatHttpErrorDetails(response: Response): Promise<string> {
 }
 
 /**
- * Controls whether Drupal HTTP/network failures abort the build.
+ * Generic JSON fetch wrapper for `json_normaliser_for_astro` endpoints.
  *
- * - During static production builds (`astro build`, where `import.meta.env.DEV === false`):
- *   `true` — any non-OK response (e.g. `403 Forbidden`, `500`, `502`) or network error
- *   throws an Error so `npm run build` exits non-zero. Cloudflare Workers Builds then
- *   marks the build as Failed and **keeps the previous working deployment live** instead
- *   of overwriting the site with empty menus / empty blog / empty Canvas pages.
- * - During local development (`astro dev`, where `import.meta.env.DEV === true`):
- *   `false` — logs the warning/error and falls back to `null` / `[]` so the local dev
- *   server stays usable even if DDEV hasn't been started yet.
+ * @param endpoint - Relative path (e.g. `/api/astro/nodes/article`) or full URL
+ * @param acceptHeader - HTTP `Accept` header (defaults to `application/json`)
+ * @returns Parsed JSON response payload, or `null` on failure in dev mode
  */
-const FAIL_ON_DRUPAL_ERROR = !import.meta.env.DEV;
-
-/**
- * Robust JSON:API fetch wrapper with build-time de-duplication, diagnostic error logging,
- * and fail-fast protection during static production builds.
- * 
- * @param endpoint - Full URL or relative endpoint path (e.g. `/jsonapi/node/article`)
- * @returns Parsed JSON response payload, or null on failure in dev mode
- */
-export async function fetchJsonApi<T = any>(endpoint: string): Promise<T | null> {
+export async function fetchAstroApi<T = any>(
+  endpoint: string,
+  acceptHeader: string = 'application/json'
+): Promise<T | null> {
   const url = endpoint.startsWith('http') ? endpoint : `${DRUPAL_BASE_URL}${endpoint}`;
-  const cacheKey = `jsonapi:${url}`;
+  const cacheKey = `${acceptHeader}:${url}`;
 
-  // Reuse cached promise during static production builds (`!import.meta.env.DEV`)
-  // so identical JSON:API endpoints are fetched once per build instead of once per page.
   if (!import.meta.env.DEV && buildFetchCache.has(cacheKey)) {
     return buildFetchCache.get(cacheKey)!;
   }
@@ -291,16 +330,14 @@ export async function fetchJsonApi<T = any>(endpoint: string): Promise<T | null>
     try {
       const response = await fetch(url, {
         headers: {
-          'Accept': 'application/vnd.api+json',
-          // Use a standard browser User-Agent because Imunify360 bot-protection flags custom/bot UAs.
-          'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'Accept': acceptHeader,
+          'User-Agent': BROWSER_USER_AGENT,
         },
       });
 
       if (!response.ok) {
         const details = await formatHttpErrorDetails(response);
-        const message = `[Drupal API Error] ${response.status} ${response.statusText} for ${url} (${details})`;
-        // In production builds (`astro build`), abort immediately so CI never deploys empty pages.
+        const message = `[Drupal Astro API Error] ${response.status} ${response.statusText} for ${url} (${details})`;
         if (FAIL_ON_DRUPAL_ERROR) {
           throw new Error(message);
         }
@@ -308,15 +345,14 @@ export async function fetchJsonApi<T = any>(endpoint: string): Promise<T | null>
         return null;
       }
 
-      return await response.json();
+      return (await response.json()) as T;
     } catch (error) {
-      // Re-throw during production builds so `astro build` exits non-zero and Cloudflare cancels deploy.
       if (FAIL_ON_DRUPAL_ERROR) {
         throw error instanceof Error
           ? error
-          : new Error(`[Drupal API Error] Failed to fetch ${url}: ${String(error)}`);
+          : new Error(`[Drupal Astro API Error] Failed to fetch ${url}: ${String(error)}`);
       }
-      console.error(`[Drupal API Error] Failed to fetch ${url}:`, error);
+      console.error(`[Drupal Astro API Error] Failed to fetch ${url}:`, error);
       return null;
     }
   })();
@@ -329,767 +365,110 @@ export async function fetchJsonApi<T = any>(endpoint: string): Promise<T | null>
 }
 
 // =============================================================================
-// 3. ENTITY INTERFACES & NORMALIZERS (CALIBRATED FOR IRULAN)
+// 4. DRUPAL CANVAS PAGES (`/api/astro/canvas-pages`)
 // =============================================================================
 
 /**
- * Interface representing a Basic Page node (`node/page` - 42 nodes).
- */
-export interface BasicPage {
-  id: string;
-  nid: number;
-  title: string;
-  slug: string;
-  bodyHtml: string;
-  created: string;
-}
-
-/**
- * Interface representing an Animation node (`node/animation` - 27 nodes).
- * Contains DaisyUI theme references, interactive SVG/GSAP animation metadata,
- * taxonomy tags, and preview thumbnails.
- */
-export interface AnimationItem {
-  id: string;
-  nid: number;
-  title: string;
-  slug: string;
-  bodyHtml: string;
-  theme?: string;
-  thumbnailUrl?: string;
-  thumbnailAlt?: string;
-  category?: { id: string; name: string };
-  created: string;
-  formattedDate: string;
-}
-
-/**
- * Interface representing an Article node (`node/article` - 15 nodes).
- * Standard blog/news content with photoswipe/featured images and taxonomy tags.
- */
-export interface Article {
-  id: string;
-  nid: number;
-  title: string;
-  slug: string;
-  bodyHtml: string;
-  featuredImageUrl?: string;
-  photoswipeImageUrl?: string;
-  tags: string[];
-  created: string;
-  formattedDate: string;
-}
-
-/**
- * Interface representing a Portfolio node (`node/portfolio` - 7 nodes).
- * Showcases past projects with rich descriptions, external links, and screenshots.
- */
-export interface PortfolioItem {
-  id: string;
-  nid: number;
-  title: string;
-  slug: string;
-  descriptionHtml: string;
-  imageUrl?: string;
-  imageAlt?: string;
-  link?: {
-    uri: string;
-    title?: string;
-  };
-  created: string;
-}
-
-/**
- * Interface representing a Video Tag node (`node/video_tag` - 2 nodes).
- * Encapsulates video files uploaded directly to Drupal with descriptive body markup.
- */
-export interface VideoTag {
-  id: string;
-  nid: number;
-  title: string;
-  slug: string;
-  bodyHtml: string;
-  videoUrl?: string;
-  created: string;
-}
-
-// -----------------------------------------------------------------------------
-// NORMALIZERS
-// -----------------------------------------------------------------------------
-
-/**
- * Normalizes a raw Drupal Basic Page node into a clean BasicPage object.
- */
-export function normalizeBasicPage(item: any): BasicPage {
-  const attrs = item.attributes || {};
-  const pathAlias = attrs.path?.alias || `/${item.id}`;
-  const slug = pathAlias.replace(/^\//, '');
-
-  return {
-    id: item.id,
-    nid: attrs.drupal_internal__nid || 0,
-    title: attrs.title || 'Untitled',
-    slug,
-    bodyHtml: rewriteHtmlImages(attrs.body?.processed || ''),
-    created: attrs.created || '',
-  };
-}
-
-/**
- * Normalizes a raw Drupal Animation node into a clean AnimationItem object.
- */
-export function normalizeAnimation(item: any, included: any[] = []): AnimationItem {
-  const attrs = item.attributes || {};
-  const rels = item.relationships || {};
-
-  // Extract thumbnail image URL and alt text
-  const thumbRel = rels.field_thumbnail?.data;
-  const thumbnailUrl = resolveFileUrl(thumbRel, included);
-  const thumbnailAlt = thumbRel?.meta?.alt || attrs.title || '';
-
-  // Extract taxonomy tag
-  const taxRel = rels.field_tax?.data;
-  const category = resolveTaxonomyTerm(taxRel, included);
-
-  // Format publication date
-  const rawDate = attrs.created || new Date().toISOString();
-  const formattedDate = new Date(rawDate).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-
-  // Extract clean URL slug:
-  // 1. If Drupal Pathauto or custom URL alias exists, strip leading slash and any 'animations/' prefix.
-  // 2. If no alias was created in Drupal, generate a human-readable slug from node title (e.g., 'fruit-girl-multi-color').
-  // 3. Fall back to the entity UUID if neither is present.
-  const rawAlias = attrs.path?.alias;
-  let slug = '';
-  if (rawAlias) {
-    slug = rawAlias.replace(/^\//, '').replace(/^animations\//, '');
-  } else if (attrs.title) {
-    slug = attrs.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
-  } else {
-    slug = item.id;
-  }
-
-  return {
-    id: item.id,
-    nid: attrs.drupal_internal__nid || 0,
-    title: attrs.title || 'Untitled',
-    slug,
-    bodyHtml: rewriteHtmlImages(attrs.body?.processed || ''),
-    theme: attrs.field_daisyui_theme || undefined,
-    thumbnailUrl,
-    thumbnailAlt,
-    category,
-    created: rawDate,
-    formattedDate,
-  };
-}
-
-/**
- * Normalizes a raw Drupal Article node into a clean Article object.
- */
-export function normalizeArticle(item: any, included: any[] = []): Article {
-  const attrs = item.attributes || {};
-  const rels = item.relationships || {};
-
-  // Resolve featured image & photoswipe image from direct file--file relationships
-  const featuredImageUrl = resolveFileUrl(rels.field_image?.data, included);
-  const photoswipeImageUrl = resolveFileUrl(rels.field_my_photoswipe?.data, included);
-
-  // Resolve taxonomy tags
-  const tags: string[] = [];
-  if (Array.isArray(rels.field_tags?.data)) {
-    for (const tagData of rels.field_tags.data) {
-      const term = resolveTaxonomyTerm(tagData, included);
-      if (term) tags.push(term.name);
-    }
-  }
-
-  // Format publication date
-  const rawDate = attrs.created || new Date().toISOString();
-  const formattedDate = new Date(rawDate).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-
-  // Extract clean URL slug
-  const pathAlias = attrs.path?.alias || `/blog/${item.id}`;
-  const slug = pathAlias.replace(/^\//, '').replace(/^blog\//, '');
-
-  return {
-    id: item.id,
-    nid: attrs.drupal_internal__nid || 0,
-    title: attrs.title || 'Untitled',
-    slug,
-    bodyHtml: rewriteHtmlImages(attrs.body?.processed || ''),
-    featuredImageUrl,
-    photoswipeImageUrl,
-    tags,
-    created: rawDate,
-    formattedDate,
-  };
-}
-
-/**
- * Normalizes a raw Drupal Portfolio node into a clean PortfolioItem object.
- */
-export function normalizePortfolio(item: any, included: any[] = []): PortfolioItem {
-  const attrs = item.attributes || {};
-  const rels = item.relationships || {};
-
-  // Resolve project screenshot / image
-  const imgRel = rels.field_image?.data;
-  const imageUrl = resolveFileUrl(imgRel, included);
-  const imageAlt = imgRel?.meta?.alt || attrs.title || '';
-
-  // Extract project link
-  const fieldLink = attrs.field_link;
-  const link = fieldLink?.uri
-    ? {
-        uri: fieldLink.resolvable_uri || fieldLink.uri,
-        title: fieldLink.title || 'Visit Project',
-      }
-    : undefined;
-
-  // Extract clean URL slug
-  const pathAlias = attrs.path?.alias || `/portfolio/${item.id}`;
-  const slug = pathAlias.replace(/^\//, '').replace(/^portfolio\//, '');
-
-  return {
-    id: item.id,
-    nid: attrs.drupal_internal__nid || 0,
-    title: attrs.title || 'Untitled',
-    slug,
-    descriptionHtml: rewriteHtmlImages(attrs.field_description?.processed || ''),
-    imageUrl,
-    imageAlt,
-    link,
-    created: attrs.created || '',
-  };
-}
-
-/**
- * Normalizes a raw Drupal Video Tag node into a clean VideoTag object.
- */
-export function normalizeVideoTag(item: any, included: any[] = []): VideoTag {
-  const attrs = item.attributes || {};
-  const rels = item.relationships || {};
-
-  // Resolve video file entity
-  const videoUrl = resolveFileUrl(rels.field_video_file?.data, included);
-
-  // Extract clean URL slug
-  const pathAlias = attrs.path?.alias || `/video/${item.id}`;
-  const slug = pathAlias.replace(/^\//, '').replace(/^video\//, '');
-
-  return {
-    id: item.id,
-    nid: attrs.drupal_internal__nid || 0,
-    title: attrs.title || 'Untitled',
-    slug,
-    bodyHtml: rewriteHtmlImages(attrs.body?.processed || ''),
-    videoUrl,
-    created: attrs.created || '',
-  };
-}
-
-// =============================================================================
-// 4. EXPORTED DATA FETCHING FUNCTIONS (CALLED BY ASTRO PAGES)
-// =============================================================================
-
-/**
- * Fetches all published Basic Pages (`node/page` - 42 total).
- * Ideal for catch-all dynamic route `src/pages/[...slug].astro`.
- */
-export async function getBasicPages(): Promise<BasicPage[]> {
-  const endpoint = `${DRUPAL_BASE_URL}/jsonapi/node/page?filter[status]=1&page[limit]=50`;
-  const json = await fetchJsonApi(endpoint);
-
-  if (!json || !Array.isArray(json.data)) {
-    return [];
-  }
-
-  return json.data.map((item: any) => normalizeBasicPage(item));
-}
-
-/**
- * Fetches all published Animation nodes (`node/animation` - 27 total).
- * Includes the thumbnail file entity and taxonomy tag in a single query.
- */
-export async function getAnimations(): Promise<AnimationItem[]> {
-  const endpoint = `${DRUPAL_BASE_URL}/jsonapi/node/animation?filter[status]=1&sort=-created&include=field_thumbnail,field_tax&page[limit]=50`;
-  const json = await fetchJsonApi(endpoint);
-
-  if (!json || !Array.isArray(json.data)) {
-    return [];
-  }
-
-  const included = json.included || [];
-  return json.data.map((item: any) => normalizeAnimation(item, included));
-}
-
-/**
- * Fetches all published Articles (`node/article` - 15 total).
- * Used in blog index and `getStaticPaths()` for generating blog detail pages.
- */
-export async function getArticles(): Promise<Article[]> {
-  const endpoint = `${DRUPAL_BASE_URL}/jsonapi/node/article?filter[status]=1&sort=-created&include=field_image,field_my_photoswipe,field_tags&page[limit]=50`;
-  const json = await fetchJsonApi(endpoint);
-
-  if (!json || !Array.isArray(json.data)) {
-    return [];
-  }
-
-  const included = json.included || [];
-  return json.data.map((item: any) => normalizeArticle(item, included));
-}
-
-/**
- * Fetches all published Portfolio items (`node/portfolio` - 7 total).
- * Includes project screenshot image entities.
- */
-export async function getPortfolios(): Promise<PortfolioItem[]> {
-  const endpoint = `${DRUPAL_BASE_URL}/jsonapi/node/portfolio?filter[status]=1&sort=-created&include=field_image&page[limit]=50`;
-  const json = await fetchJsonApi(endpoint);
-
-  if (!json || !Array.isArray(json.data)) {
-    return [];
-  }
-
-  const included = json.included || [];
-  return json.data.map((item: any) => normalizePortfolio(item, included));
-}
-
-/**
- * Fetches all published Video Tag nodes (`node/video_tag` - 2 total).
- * Includes uploaded video files.
- */
-export async function getVideoTags(): Promise<VideoTag[]> {
-  const endpoint = `${DRUPAL_BASE_URL}/jsonapi/node/video_tag?filter[status]=1&include=field_video_file&page[limit]=50`;
-  const json = await fetchJsonApi(endpoint);
-
-  if (!json || !Array.isArray(json.data)) {
-    return [];
-  }
-
-  const included = json.included || [];
-  return json.data.map((item: any) => normalizeVideoTag(item, included));
-}
-
-// =============================================================================
-// 5. NAVIGATION & MENU FETCHING (DRUPAL CORE LINKSET API - RFC 9264)
-// =============================================================================
-
-/**
- * Interface representing a normalized menu item from Drupal Core's Decoupled Menus Linkset API.
- */
-export interface MenuItem {
-  /** Unique menu link identifier or URL path */
-  id: string;
-  /** Human-readable menu title (e.g. 'Services', 'Portfolio') */
-  title: string;
-  /** Fully resolved relative URL or route path (e.g. '/services', '/animations') */
-  url: string;
-  /** Hierarchy level path for nested sub-menus (e.g. ['0'], ['0', '1']) */
-  hierarchy?: string[];
-}
-
-/**
- * Fetches the site navigation dynamically using Drupal Core's native Decoupled Menus Linkset API (RFC 9264).
- *
- * Endpoint: `${DRUPAL_BASE_URL}/system/menu/{menu_name}/linkset`
- *
- * Architectural Advantages:
- * - 100% native Drupal Core (requires zero contrib modules).
- * - Pre-resolved path aliases (e.g. '/services', '/portfolio') with zero ID lookups.
- * - Out-of-the-box public anonymous access (no 'administer menu' permission block).
- * - Items are delivered pre-sorted by Drupal's configured integer weight.
- *
- * @param menuName - Drupal menu machine name (defaults to 'main')
- * @returns Promise resolving to an array of MenuItem objects
- */
-export async function getMainMenu(menuName: string = 'main'): Promise<MenuItem[]> {
-  const url = `${DRUPAL_BASE_URL}/system/menu/${menuName}/linkset`;
-  const cacheKey = `linkset:${url}`;
-
-  // Reuse cached menu promise during static production builds (`!import.meta.env.DEV`).
-  // Without this, `HeaderMenu.astro` hits `/system/menu/main/linkset` once per static HTML page
-  // (20+ burst requests in <1 second), which can trigger origin Bot Protection / rate limits.
-  if (!import.meta.env.DEV && buildFetchCache.has(cacheKey)) {
-    return buildFetchCache.get(cacheKey)!;
-  }
-
-  const requestPromise = (async (): Promise<MenuItem[]> => {
-    try {
-      const response = await fetch(url, {
-        headers: {
-          'Accept': 'application/linkset+json, application/json',
-          // Use a standard browser User-Agent because Imunify360 bot-protection flags custom/bot UAs.
-          'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        },
-      });
-
-      if (!response.ok) {
-        const details = await formatHttpErrorDetails(response);
-        const message = `[Drupal Menu Error] ${response.status} ${response.statusText} for ${url} (${details})`;
-        // In production builds (`astro build`), abort immediately so CI never deploys pages without navigation.
-        if (FAIL_ON_DRUPAL_ERROR) {
-          throw new Error(message);
-        }
-        console.warn(message);
-        return [];
-      }
-
-      const data = await response.json();
-      const items = data.linkset?.[0]?.item;
-
-      if (!Array.isArray(items)) {
-        return [];
-      }
-
-      return items.map((item: any, index: number) => ({
-        id: item.href || String(index),
-        title: item.title || '',
-        url: item.href || '#',
-        hierarchy: Array.isArray(item.hierarchy) ? item.hierarchy : undefined,
-      }));
-    } catch (error) {
-      // Re-throw during production builds so `astro build` exits non-zero and Cloudflare cancels deploy.
-      if (FAIL_ON_DRUPAL_ERROR) {
-        throw error instanceof Error
-          ? error
-          : new Error(`[Drupal Menu Error] Failed to fetch menu from ${url}: ${String(error)}`);
-      }
-      console.error(`[Drupal Menu Error] Failed to fetch menu from ${url}:`, error);
-      return [];
-    }
-  })();
-
-  if (!import.meta.env.DEV) {
-    buildFetchCache.set(cacheKey, requestPromise);
-  }
-
-  return requestPromise;
-}
-
-// =============================================================================
-// 6. GENERIC DRUPAL CANVAS PAGES & COMPONENT TREE NORMALIZER
-// =============================================================================
-// NOTE: The previous bespoke `getServicesSections()` parser and `Service*`
-// interfaces were removed when `/services` (`canvas_page: 2`) was moved to the
-// generic Canvas wildcard route (`src/pages/[...slug].astro` -> `CanvasRenderer.astro`).
-
-/**
- * Raw component entry inside Drupal Canvas JSON:API `attributes.components[]`.
- *
- * Drupal stores a Canvas page's layout as a flat array of component instances,
- * where nesting is expressed via `parent_uuid` and `slot`.
- */
-export interface RawCanvasComponent {
-  /** Unique UUID of this component instance within the Canvas page. */
-  uuid: string;
-  /** Parent component UUID, or `null` if this component sits at the root level. */
-  parent_uuid: string | null;
-  /** Named slot on the parent component (e.g. `content`, `group_slot`, `header_slot`), or `null` at root. */
-  slot: string | null;
-  /**
-   * Full Drupal component plugin ID.
-   * Examples:
-   *  - `sdc.daisyui_sdc.daisy-hero-with-figure-slots`
-   *  - `sdc.juc_sdc.group`
-   *  - `sdc.sdc_animation_lottie.lottie-player`
-   *  - `block.webform_block`
-   */
-  component_id: string;
-  /** Drupal Canvas component schema version hash. */
-  component_version?: string;
-  /** JSON-encoded raw inputs stored by Drupal Canvas (fallback if `inputs_resolved` is absent). */
-  inputs?: string | Record<string, any>;
-  /** Resolved inputs with expanded media URLs/dimensions and processed text values. */
-  inputs_resolved?: Record<string, any>;
-  /** Optional custom editor label assigned inside Drupal Canvas. */
-  label?: string | null;
-}
-
-/**
- * Normalized recursive tree node representing a single Drupal Canvas component
- * and all of its nested slot children.
- */
-export interface CanvasComponentNode {
-  /** Unique UUID of this component instance. */
-  uuid: string;
-  /** Full Drupal plugin ID (e.g. `sdc.juc_sdc.heading`, `sdc.daisyui_sdc.daisy-divider`). */
-  componentId: string;
-  /** Parent UUID, or `null` for top-level root components. */
-  parentUuid: string | null;
-  /** Drupal slot name on the parent component, or `null` for root components. */
-  slot: string | null;
-  /** Optional human-readable label set in Drupal Canvas. */
-  label?: string | null;
-  /** Normalized input props ready to be mapped to an Astro component. */
-  inputs: Record<string, any>;
-  /**
-   * Direct child component nodes grouped by their Drupal slot name.
-   * Example: `{ content: [nodeA, nodeB], actions: [nodeC] }`.
-   * Children without an explicit slot name are placed under `'default'`.
-   */
-  childrenBySlot: Record<string, CanvasComponentNode[]>;
-}
-
-/**
- * Normalized Drupal Canvas Page entity (`canvas_page--canvas_page`).
- * Used by the root wildcard route `src/pages/[...slug].astro` to dynamically
- * generate static pages for any published Canvas page created in Drupal.
- */
-export interface CanvasPage {
-  /** Drupal entity UUID. */
-  id: string;
-  /** Drupal integer Canvas page ID (`drupal_internal__id`). */
-  internalId: number;
-  /** Page title shown in `<title>` and metadata. */
-  title: string;
-  /** Optional meta description from Drupal Canvas page settings. */
-  description: string;
-  /** Clean route slug without leading or trailing slashes (e.g. `sdc-animation-test`). */
-  slug: string;
-  /** Original Drupal path alias including leading slash (e.g. `/sdc-animation-test`). */
-  pathAlias: string;
-  /** ISO creation timestamp. */
-  created: string;
-  /** ISO last-updated timestamp. */
-  changed: string;
-  /** Ordered list of root-level Canvas component nodes (each recursively containing its children). */
-  tree: CanvasComponentNode[];
-}
-
-/**
- * Normalizes a single prop value coming from Drupal Canvas `inputs_resolved`.
- *
- * Handles common Drupal JSON:API value shapes:
- * - Rich text objects `{ value: "<p>...</p>", format: "canvas_html_block" }` -> rewritten HTML string.
- * - Media image objects `{ src: "/sites/default/files/...", alt, width, height }` -> resolved absolute `src`.
- * - Plain HTML strings containing `/sites/default/files/...` -> rewritten absolute URLs.
- * - Nested arrays/objects -> recursively normalized.
- *
- * @param value - Raw value from `inputs_resolved`
- * @returns Normalized value safe for Astro component props
- */
-export function normalizeCanvasInputValue(value: any): any {
-  if (value === null || value === undefined) {
-    return value;
-  }
-
-  // Rewrite any embedded Drupal file image URLs inside plain strings / HTML markup
-  if (typeof value === 'string') {
-    return rewriteHtmlImages(value);
-  }
-
-  // Recursively normalize arrays (e.g. list items or multi-value fields)
-  if (Array.isArray(value)) {
-    return value.map((entry) => normalizeCanvasInputValue(entry));
-  }
-
-  if (typeof value === 'object') {
-    // Case 1: Drupal formatted text object (`{ value: "<p>...</p>", format: "..." }`)
-    if (typeof value.value === 'string' && ('format' in value || Object.keys(value).length === 1)) {
-      return rewriteHtmlImages(value.value);
-    }
-
-    // Case 2: Drupal Canvas resolved image/media object (`{ src: "/sites/default/files/...", alt, width, height }`)
-    if (typeof value.src === 'string') {
-      // Strip Drupal Canvas responsive image query strings (e.g. `?alternateWidths=...`)
-      // so the direct file URL loads cleanly on decoupled frontends.
-      const cleanSrc = value.src.split('?')[0];
-      return {
-        ...value,
-        src: resolveDrupalUrl(cleanSrc) || value.src,
-      };
-    }
-
-    // Case 3: Generic nested object — normalize each property
-    const normalizedObj: Record<string, any> = {};
-    for (const [key, nestedVal] of Object.entries(value)) {
-      normalizedObj[key] = normalizeCanvasInputValue(nestedVal);
-    }
-    return normalizedObj;
-  }
-
-  return value;
-}
-
-/**
- * Extracts and normalizes all input props from a raw Drupal Canvas component entry.
- * Prefers `inputs_resolved` (which has media URLs and dynamic values resolved by Drupal),
- * and falls back to parsing the JSON-encoded `inputs` string when needed.
- *
- * @param raw - Raw component entry from JSON:API `attributes.components[]`
- * @returns Plain key/value map of normalized component props
- */
-export function normalizeCanvasComponentInputs(raw: RawCanvasComponent): Record<string, any> {
-  let sourceInputs: Record<string, any> = {};
-
-  if (raw.inputs_resolved && typeof raw.inputs_resolved === 'object' && !Array.isArray(raw.inputs_resolved)) {
-    sourceInputs = raw.inputs_resolved;
-  } else if (typeof raw.inputs === 'string' && raw.inputs.trim().length > 0) {
-    try {
-      const parsed = JSON.parse(raw.inputs);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        sourceInputs = parsed;
-      }
-    } catch (err) {
-      console.warn(`[Drupal Canvas Warning] Failed to parse raw inputs JSON for component ${raw.uuid}:`, err);
-    }
-  } else if (raw.inputs && typeof raw.inputs === 'object' && !Array.isArray(raw.inputs)) {
-    sourceInputs = raw.inputs;
-  }
-
-  const normalized: Record<string, any> = {};
-  for (const [key, val] of Object.entries(sourceInputs)) {
-    normalized[key] = normalizeCanvasInputValue(val);
-  }
-  return normalized;
-}
-
-/**
- * Reconstructs a hierarchical component tree from Drupal Canvas's flat `components[]` array.
- *
- * Preserves the exact sibling ordering emitted by Drupal Canvas while grouping
- * nested child components under each parent's `childrenBySlot[slotName]`.
- *
- * @param rawComponents - Flat array from `attributes.components`
- * @returns Ordered array of root-level `CanvasComponentNode` trees
- */
-export function buildCanvasComponentTree(rawComponents: RawCanvasComponent[] = []): CanvasComponentNode[] {
-  if (!Array.isArray(rawComponents) || rawComponents.length === 0) {
-    return [];
-  }
-
-  // Pass 1: Create every node and index it by UUID for O(1) parent lookup
-  const nodeMap = new Map<string, CanvasComponentNode>();
-  const orderedNodes: CanvasComponentNode[] = [];
-
-  for (const raw of rawComponents) {
-    if (!raw?.uuid || !raw?.component_id) continue;
-
-    const node: CanvasComponentNode = {
-      uuid: raw.uuid,
-      componentId: raw.component_id,
-      parentUuid: raw.parent_uuid ?? null,
-      slot: raw.slot ?? null,
-      label: raw.label ?? null,
-      inputs: normalizeCanvasComponentInputs(raw),
-      childrenBySlot: {},
-    };
-
-    nodeMap.set(node.uuid, node);
-    orderedNodes.push(node);
-  }
-
-  // Pass 2: Attach each child node to its parent's corresponding slot array,
-  // collecting root nodes (`parentUuid === null`) in their original order.
-  const roots: CanvasComponentNode[] = [];
-
-  for (const node of orderedNodes) {
-    if (node.parentUuid && nodeMap.has(node.parentUuid)) {
-      const parent = nodeMap.get(node.parentUuid)!;
-      const slotName = node.slot || 'default';
-      if (!parent.childrenBySlot[slotName]) {
-        parent.childrenBySlot[slotName] = [];
-      }
-      parent.childrenBySlot[slotName].push(node);
-    } else {
-      // Either genuinely a root node (`parentUuid === null`) or an orphan whose parent wasn't returned
-      roots.push(node);
-    }
-  }
-
-  return roots;
-}
-
-/**
- * Normalizes a raw JSON:API `canvas_page--canvas_page` entity into a `CanvasPage`.
- *
- * @param item - Raw JSON:API resource object for a Canvas page
- * @returns Normalized `CanvasPage` object with clean slug and recursive component tree
- */
-export function normalizeCanvasPage(item: any): CanvasPage {
-  const attrs = item.attributes || {};
-  const internalId: number = attrs.drupal_internal__id || 0;
-  const title: string = attrs.title || 'Untitled';
-  const rawAlias: string = attrs.path?.alias || '';
-
-  // Derive a clean Astro route slug (no leading or trailing slashes):
-  // 1. Prefer the Drupal Pathauto / custom URL alias (e.g. `/sdc-animation-test` -> `sdc-animation-test`).
-  // 2. Fall back to a URL-safe slug generated from the title or numeric ID if no alias is set.
-  let slug = rawAlias.replace(/^\/+|\/+$/g, '');
-  if (!slug) {
-    const titleSlug = title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
-    slug = titleSlug || `page-${internalId || item.id}`;
-  }
-
-  const rawComponents: RawCanvasComponent[] = Array.isArray(attrs.components)
-    ? attrs.components
-    : [];
-
-  return {
-    id: item.id,
-    internalId,
-    title,
-    description: attrs.description || '',
-    slug,
-    pathAlias: rawAlias || `/${slug}`,
-    created: attrs.created || '',
-    changed: attrs.changed || '',
-    tree: buildCanvasComponentTree(rawComponents),
-  };
-}
-
-/**
- * Fetches all published Drupal Canvas pages from JSON:API.
- *
- * Endpoint: `${DRUPAL_BASE_URL}/jsonapi/canvas_page/canvas_page?page[limit]=50`
- *
- * Note on Drupal Canvas JSON:API filtering:
- * - We intentionally do NOT send `?filter[status]=1` because Drupal Canvas's
- *   JSON:API collection filter currently returns an empty set for that query.
- * - Instead, Drupal's anonymous entity access automatically omits unpublished
- *   Canvas pages, and we additionally verify `attributes.status !== false` here.
- * - Follows `links.next` pagination so sites with >50 Canvas pages are fully covered.
- *
- * @returns Promise resolving to an array of normalized `CanvasPage` entities
+ * Fetches all published, pre-normalised Drupal Canvas pages (with nested
+ * component trees already built by Drupal).
  */
 export async function getCanvasPages(): Promise<CanvasPage[]> {
-  const pages: CanvasPage[] = [];
-  let nextEndpoint: string | null = '/jsonapi/canvas_page/canvas_page?page[limit]=50';
+  const payload = await fetchAstroApi<AstroApiCollectionResponse<CanvasPage>>(
+    '/api/astro/canvas-pages'
+  );
+  return Array.isArray(payload?.data) ? payload.data : [];
+}
 
-  while (nextEndpoint) {
-    const json = await fetchJsonApi(nextEndpoint);
-    if (!json || !Array.isArray(json.data)) {
-      break;
-    }
+/**
+ * Fetches a single published, pre-normalised Drupal Canvas page by numeric ID.
+ */
+export async function getCanvasPageById(internalId: number): Promise<CanvasPage | null> {
+  const payload = await fetchAstroApi<AstroApiSingleResponse<CanvasPage>>(
+    `/api/astro/canvas-pages/${internalId}`
+  );
+  return payload?.data ?? null;
+}
 
-    for (const item of json.data) {
-      // Skip any unpublished Canvas pages if an authenticated endpoint returns them
-      if (item?.attributes?.status === false) {
-        continue;
-      }
-      pages.push(normalizeCanvasPage(item));
-    }
+// =============================================================================
+// 5. SCHEMA-DRIVEN DRUPAL NODES (`/api/astro/nodes/{bundle}`)
+// =============================================================================
 
-    // Advance to the next JSON:API page if pagination links are present
-    const rawNext = json.links?.next;
-    nextEndpoint = typeof rawNext === 'string' ? rawNext : rawNext?.href || null;
+/**
+ * Dynamically discovers every exposed Drupal node content type on the backend.
+ */
+export async function getNodeBundles(): Promise<AstroNodeBundleSummary[]> {
+  const payload = await fetchAstroApi<AstroApiCollectionResponse<AstroNodeBundleSummary>>(
+    '/api/astro/nodes'
+  );
+  return Array.isArray(payload?.data) ? payload.data : [];
+}
+
+/**
+ * Fetches all published, pre-normalised nodes of ANY Drupal content type.
+ *
+ * Example:
+ * ```ts
+ * const articles = await getNodes('article', { sort: '-created' });
+ * const portfolios = await getNodes('portfolio');
+ * ```
+ *
+ * @param bundle - Drupal content type machine name (e.g. `article`, `portfolio`)
+ * @param options - Optional sort / pagination parameters
+ */
+export async function getNodes<TFields = Record<string, any>>(
+  bundle: string,
+  options: AstroNodeQueryOptions = {}
+): Promise<AstroNode<TFields>[]> {
+  const params = new URLSearchParams();
+  if (options.sort) params.set('sort', options.sort);
+  if (options.limit !== undefined) params.set('limit', String(options.limit));
+  if (options.offset !== undefined) params.set('offset', String(options.offset));
+
+  const query = params.toString();
+  const endpoint = `/api/astro/nodes/${encodeURIComponent(bundle)}${query ? `?${query}` : ''}`;
+
+  const payload = await fetchAstroApi<AstroApiCollectionResponse<AstroNode<TFields>>>(endpoint);
+  return Array.isArray(payload?.data) ? payload.data : [];
+}
+
+/**
+ * Fetches a single published, pre-normalised node by bundle and numeric NID.
+ */
+export async function getNodeById<TFields = Record<string, any>>(
+  bundle: string,
+  nid: number
+): Promise<AstroNode<TFields> | null> {
+  const endpoint = `/api/astro/nodes/${encodeURIComponent(bundle)}/${nid}`;
+  const payload = await fetchAstroApi<AstroApiSingleResponse<AstroNode<TFields>>>(endpoint);
+  return payload?.data ?? null;
+}
+
+// =============================================================================
+// 6. DRUPAL CORE LINKSET MENUS (`/system/menu/{menu_name}/linkset`)
+// =============================================================================
+
+/**
+ * Fetches site navigation dynamically from Drupal Core's native Decoupled Menus
+ * Linkset API (RFC 9264). Requires zero contrib modules and returns pre-sorted,
+ * path-alias-resolved menu items.
+ *
+ * @param menuName - Drupal menu machine name (defaults to `'main'`)
+ */
+export async function getMainMenu(menuName: string = 'main'): Promise<MenuItem[]> {
+  const data = await fetchAstroApi<any>(
+    `/system/menu/${encodeURIComponent(menuName)}/linkset`,
+    'application/linkset+json, application/json'
+  );
+
+  const items = data?.linkset?.[0]?.item;
+  if (!Array.isArray(items)) {
+    return [];
   }
 
-  return pages;
+  return items.map((item: any, index: number) => ({
+    id: item.href || String(index),
+    title: item.title || '',
+    url: item.href || '#',
+    hierarchy: Array.isArray(item.hierarchy) ? item.hierarchy : undefined,
+  }));
 }

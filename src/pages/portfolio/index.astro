@@ -18,11 +18,25 @@ import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 // Ported components from consolidated juc-astro (1:1 Drupal juc_sdc parity)
 import { DaisyCardTeaser, Section } from 'juc-astro';
-import { getPortfolios, type PortfolioItem } from '../../lib/drupal';
+import {
+	getNodes,
+	type AstroImageField,
+	type AstroLinkField,
+	type AstroNode,
+} from '../../lib/drupal';
 import { SITE_DESCRIPTION } from '../../consts';
 
-// Fetch all published portfolio nodes from Drupal JSON:API
-const portfolios: PortfolioItem[] = await getPortfolios();
+/** Schema-driven fields emitted by Drupal's `/api/astro/nodes/portfolio` endpoint. */
+interface PortfolioFields {
+	field_description?: string | null;
+	field_image?: AstroImageField | null;
+	field_link?: AstroLinkField | null;
+}
+
+// Fetch all published portfolio nodes directly from `/api/astro/nodes/portfolio`
+const portfolios: AstroNode<PortfolioFields>[] = await getNodes<PortfolioFields>('portfolio', {
+	sort: '-created',
+});
 const pageTitle = 'Portfolio | Irulan Media';
 ---
 
@@ -60,26 +74,32 @@ const pageTitle = 'Portfolio | Irulan Media';
 			 */}
 			<Section width="100%" columns="33-33-33">
 				{
-					portfolios.map((item) => (
-						<div class="views-row h-full flex flex-col">
-							<DaisyCardTeaser
-								heading_text={item.title}
-								url={item.link?.uri || `/portfolio/${item.slug}`}
-								media={
-									item.imageUrl
-										? {
-												src: item.imageUrl,
-												alt: item.imageAlt || item.title,
-											}
-										: undefined
-								}
-								text={item.descriptionHtml}
-								aspect_ratio="3:2"
-								height="full"
-								style="full"
-							/>
-						</div>
-					))
+					portfolios.map((item) => {
+						const itemSlug = item.slug.replace(/^portfolio\//, '');
+						const image = item.fields.field_image;
+						const linkUri = item.fields.field_link?.uri;
+
+						return (
+							<div class="views-row h-full flex flex-col">
+								<DaisyCardTeaser
+									heading_text={item.title}
+									url={linkUri || `/portfolio/${itemSlug}`}
+									media={
+										image?.url
+											? {
+													src: image.url,
+													alt: image.alt || item.title,
+												}
+											: undefined
+									}
+									text={item.fields.field_description || ''}
+									aspect_ratio="3:2"
+									height="full"
+									style="full"
+								/>
+							</div>
+						);
+					})
 				}
 			</Section>
 		</main>

@@ -24,11 +24,30 @@
 import BaseHead from '../components/BaseHead.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import type { AnimationItem } from '../lib/drupal';
+import type {
+  AstroImageField,
+  AstroNode,
+  AstroTaxonomyTerm,
+} from '../lib/drupal';
+
+/**
+ * Schema-driven fields emitted by Drupal's `/api/astro/nodes/animation` endpoint.
+ * Exported so `animations/index.astro` and `animations/[...slug].astro` share one type.
+ */
+export interface AnimationFields {
+  /** Processed HTML technical notes / documentation (`body`). */
+  body?: string | null;
+  /** Optional per-node DaisyUI theme override (`field_daisyui_theme`). */
+  field_daisyui_theme?: string | null;
+  /** Optional preview thumbnail image (`field_thumbnail`). */
+  field_thumbnail?: AstroImageField | null;
+  /** Optional taxonomy category reference (`field_tax`). */
+  field_tax?: AstroTaxonomyTerm | null;
+}
 
 export interface Props {
-  /** Full normalized Drupal AnimationItem entity */
-  animation?: AnimationItem;
+  /** Pre-normalised Drupal Animation node from `/api/astro/nodes/animation` */
+  animation?: AstroNode<AnimationFields>;
   /** Fallback title */
   title?: string;
   /** Fallback description */
@@ -43,16 +62,18 @@ export interface Props {
   formattedDate?: string;
 }
 
-// Extract props with fallback priority
+// Extract props with fallback priority: discrete prop > animation node fields > default
 const {
   animation,
   title = animation?.title ?? 'Animation Details',
-  description = animation?.bodyHtml
-    ? animation.bodyHtml.replace(/<[^>]*>/g, '').slice(0, 160).trim()
+  bodyHtml = animation?.fields?.body ?? '',
+  description = animation?.fields?.body
+    ? animation.fields.body.replace(/<[^>]*>/g, '').slice(0, 160).trim()
     : 'Interactive SVG vector and GSAP motion graphic from Irulan Media.',
-  theme = animation?.theme || 'irulan',
-  category = animation?.category,
-  bodyHtml = animation?.bodyHtml ?? '',
+  theme = animation?.fields?.field_daisyui_theme || 'irulan',
+  category = animation?.fields?.field_tax
+    ? { id: animation.fields.field_tax.id, name: animation.fields.field_tax.name }
+    : undefined,
   formattedDate = animation?.formattedDate,
 } = Astro.props;
 

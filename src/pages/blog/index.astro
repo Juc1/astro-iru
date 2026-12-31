@@ -25,11 +25,14 @@ import BaseHead from '../../components/BaseHead.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import { DaisyCardTeaser } from 'juc-astro';
-import { getArticles, type Article } from '../../lib/drupal';
+import { getNodes, type AstroNode } from '../../lib/drupal';
+import type { ArticleFields } from '../../layouts/ArticleLayout.astro';
 import { SITE_DESCRIPTION } from '../../consts';
 
-// Fetch all live published articles from Drupal 11 JSON:API backend
-const articles: Article[] = await getArticles();
+// Fetch all published Article nodes directly from `/api/astro/nodes/article`
+const articles: AstroNode<ArticleFields>[] = await getNodes<ArticleFields>('article', {
+	sort: '-created',
+});
 
 // Page metadata
 const pageTitle = 'Blog & Articles | Irulan Media';
@@ -90,35 +93,42 @@ function getExcerpt(html: string, maxLength = 140): string {
 			-->
 			{articles.length > 0 ? (
 				<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
-					{articles.map((article) => (
-						<div class="views-row h-full flex flex-col">
-							<!--
-								DaisyCardTeaser:
-								Port of Drupal SDC daisyui_sdc:daisy-card-teaser.
-								Includes title, link, optional featured media thumbnail, category badge,
-								formatted date, and plain-text excerpt.
-							-->
-							<DaisyCardTeaser
-								heading_text={article.title}
-								url={`/blog/${article.slug}`}
-								media={
-									article.featuredImageUrl
-										? {
-												src: article.featuredImageUrl,
-												alt: article.title,
-											}
-										: undefined
-								}
-								category={article.tags.length > 0 ? article.tags[0] : 'Article'}
-								date={article.formattedDate}
-								text={getExcerpt(article.bodyHtml, 130)}
-								aspect_ratio="3:2"
-								height="full"
-								style="border"
-								background="base-200"
-							/>
-						</div>
-					))}
+					{articles.map((article) => {
+						// Strip any leading `blog/` prefix from the Drupal alias for `/blog/{slug}` links
+						const articleSlug = article.slug.replace(/^blog\//, '');
+						const featuredImage = article.fields.field_image;
+						const firstTag = article.fields.field_tags?.[0]?.name;
+
+						return (
+							<div class="views-row h-full flex flex-col">
+								<!--
+									DaisyCardTeaser:
+									Port of Drupal SDC daisyui_sdc:daisy-card-teaser.
+									Includes title, link, optional featured media thumbnail, category badge,
+									formatted date, and plain-text excerpt.
+								-->
+								<DaisyCardTeaser
+									heading_text={article.title}
+									url={`/blog/${articleSlug}`}
+									media={
+										featuredImage?.url
+											? {
+													src: featuredImage.url,
+													alt: featuredImage.alt || article.title,
+												}
+											: undefined
+									}
+									category={firstTag || 'Article'}
+									date={article.formattedDate}
+									text={getExcerpt(article.fields.body || '', 130)}
+									aspect_ratio="3:2"
+									height="full"
+									style="border"
+									background="base-200"
+								/>
+							</div>
+						);
+					})}
 				</div>
 			) : (
 				<div class="text-center py-16 bg-base-200 rounded-2xl border border-base-300">

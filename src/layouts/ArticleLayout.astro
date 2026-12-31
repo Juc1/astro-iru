@@ -27,13 +27,32 @@ import BaseHead from '../components/BaseHead.astro';
 // Unified decoupled Header component: handles Logo, ThemeControllerCircles, and Linkset menu drawer
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import type { Article } from '../lib/drupal';
+import type {
+	AstroImageField,
+	AstroNode,
+	AstroTaxonomyTerm,
+} from '../lib/drupal';
 
-// Define layout component props. Supports receiving either a complete normalized `Article`
-// object or discrete fallback props for flexibility across static paths and standalone pages.
+/**
+ * Schema-driven fields emitted by Drupal's `/api/astro/nodes/article` endpoint.
+ * Exported so `blog/index.astro` and `blog/[...slug].astro` share one type definition.
+ */
+export interface ArticleFields {
+	/** Processed HTML body markup with absolute Drupal asset URLs. */
+	body?: string | null;
+	/** Primary featured image field (`field_image`). */
+	field_image?: AstroImageField | null;
+	/** Optional secondary PhotoSwipe gallery image (`field_my_photoswipe`). */
+	field_my_photoswipe?: AstroImageField | null;
+	/** Multi-value taxonomy tags (`field_tags`). */
+	field_tags?: AstroTaxonomyTerm[];
+}
+
+// Define layout component props. Supports receiving either a complete generic
+// `AstroNode<ArticleFields>` from `getNodes('article')` or discrete fallback props.
 export interface Props {
-	// Full normalized Drupal Article entity from getArticles()
-	article?: Article;
+	// Pre-normalised Drupal Article node from `/api/astro/nodes/article`
+	article?: AstroNode<ArticleFields>;
 	// Optional fallback overrides
 	title?: string;
 	description?: string;
@@ -45,17 +64,21 @@ export interface Props {
 	bodyHtml?: string;
 }
 
-// Extract props with fallback priority: discrete prop > article object property > default value
+// Extract props with fallback priority: discrete prop > article node fields > default value
 const {
 	article,
 	title = article?.title ?? 'Untitled Article',
-	description = article?.bodyHtml ? article.bodyHtml.replace(/<[^>]*>/g, '').slice(0, 160).trim() : 'Irulan Media article',
+	bodyHtml = article?.fields?.body ?? '',
+	description = article?.fields?.body
+		? article.fields.body.replace(/<[^>]*>/g, '').slice(0, 160).trim()
+		: 'Irulan Media article',
 	created = article?.created ?? new Date().toISOString(),
 	formattedDate = article?.formattedDate ?? new Date(created).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-	featuredImageUrl = article?.featuredImageUrl,
-	photoswipeImageUrl = article?.photoswipeImageUrl,
-	tags = article?.tags ?? [],
-	bodyHtml = article?.bodyHtml ?? '',
+	featuredImageUrl = article?.fields?.field_image?.url,
+	photoswipeImageUrl = article?.fields?.field_my_photoswipe?.url,
+	tags = Array.isArray(article?.fields?.field_tags)
+		? article.fields.field_tags.map((term) => term.name)
+		: [],
 } = Astro.props;
 
 // Meta title formatted for browser tab and SEO

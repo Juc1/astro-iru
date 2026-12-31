@@ -13,7 +13,7 @@
  *      `/jsonapi/canvas_page/canvas_page`
  * 2. Each component instance has a `component_id` such as:
  *      - `sdc.daisyui_sdc.daisy-hero-with-figure-slots`
- *      - `sdc.juc_sdc.group`
+ *      - `sdc.juc_sdc_drupal_module.group`
  *      - `sdc.sdc_animation_lottie.lottie-player`
  *      - `sdc.sdc_animation_gsap.gsap-card`
  *      - `block.webform_block`
@@ -82,7 +82,7 @@ import { resolveDrupalUrl, type CanvasComponentNode } from './drupal';
  */
 export type CanvasSlotLayout =
   | 'default' // Only uses Astro's default <slot /> (or no slots at all)
-  | 'section' // Uses `header`, default (`main`), and `footer` slots (juc_sdc:section)
+  | 'section' // Uses `header`, default (`main`), and `footer` slots (juc_sdc_drupal_module:section)
   | 'card-actions' // Uses default slot + `actions` slot (daisyui_sdc:daisy-card-with-slots)
   | 'card-footer' // Uses default slot + `footer` slot (daisyui_sdc:daisy-card-pricing)
   | 'drawer'; // Uses `content`, `drawer_content`, `actions`, and default slots (daisyui_sdc:daisy-drawer)
@@ -159,22 +159,22 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
   // DAISYUI SDCs (`juc_sdc/components/daisyui` -> `juc-astro`)
   // ===========================================================================
 
-  'sdc.juc_sdc.daisy-badge': {
+  'sdc.juc_sdc_drupal_module.daisy-badge': {
     component: DaisyBadge,
     slotMap: { content: 'default' },
   },
 
-  'sdc.juc_sdc.daisy-button': {
+  'sdc.juc_sdc_drupal_module.daisy-button': {
     component: DaisyButton,
   },
 
-  'sdc.juc_sdc.daisy-card-pricing': {
+  'sdc.juc_sdc_drupal_module.daisy-card-pricing': {
     component: DaisyCardPricing,
     slotLayout: 'card-footer',
     slotMap: { footer: 'footer' },
   },
 
-  'sdc.juc_sdc.daisy-card-teaser': {
+  'sdc.juc_sdc_drupal_module.daisy-card-teaser': {
     component: DaisyCardTeaser,
     mapProps: (inputs) => {
       const props = cleanEmptyProps(inputs);
@@ -187,11 +187,11 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.juc_sdc.daisy-card-testimonial': {
+  'sdc.juc_sdc_drupal_module.daisy-card-testimonial': {
     component: DaisyCardTestimonial,
   },
 
-  'sdc.juc_sdc.daisy-card-with-slots': {
+  'sdc.juc_sdc_drupal_module.daisy-card-with-slots': {
     component: DaisyCardWithSlots,
     slotLayout: 'card-actions',
     slotMap: {
@@ -200,12 +200,12 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.juc_sdc.daisy-divider': {
+  'sdc.juc_sdc_drupal_module.daisy-divider': {
     component: DaisyDivider,
     slotMap: { content: 'default' },
   },
 
-  'sdc.juc_sdc.daisy-drawer': {
+  'sdc.juc_sdc_drupal_module.daisy-drawer': {
     component: DaisyDrawer,
     slotLayout: 'drawer',
     slotMap: {
@@ -215,7 +215,7 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.juc_sdc.daisy-hero-centered': {
+  'sdc.juc_sdc_drupal_module.daisy-hero-centered': {
     component: DaisyHeroCentered,
     slotMap: { content: 'default' },
     mapProps: (inputs) => {
@@ -229,7 +229,7 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.juc_sdc.daisy-hero-with-figure': {
+  'sdc.juc_sdc_drupal_module.daisy-hero-with-figure': {
     component: DaisyHeroWithFigure,
     mapProps: (inputs) => {
       const props = cleanEmptyProps(inputs);
@@ -241,24 +241,24 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.juc_sdc.daisy-hero-with-figure-slots': {
+  'sdc.juc_sdc_drupal_module.daisy-hero-with-figure-slots': {
     component: DaisyHeroWithFigureSlots,
     slotMap: { content: 'default' },
   },
 
-  'sdc.juc_sdc.daisy-list': {
+  'sdc.juc_sdc_drupal_module.daisy-list': {
     component: DaisyList,
   },
 
-  'sdc.juc_sdc.theme_controller': {
+  'sdc.juc_sdc_drupal_module.theme_controller': {
     component: ThemeController,
   },
 
-  'sdc.juc_sdc.theme_controller_circles': {
+  'sdc.juc_sdc_drupal_module.theme_controller_circles': {
     component: ThemeControllerCircles,
   },
 
-  'sdc.juc_sdc.theme_controller_toggle': {
+  'sdc.juc_sdc_drupal_module.theme_controller_toggle': {
     component: ThemeControllerToggle,
   },
 
@@ -266,14 +266,14 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
   // JUC LAYOUT & TYPOGRAPHY SDCs (`juc_sdc` -> `juc-astro`)
   // ===========================================================================
 
-  'sdc.juc_sdc.group': {
+  'sdc.juc_sdc_drupal_module.group': {
     component: Group,
-    // Drupal SDC `juc_sdc:group` places children inside `group_slot`,
+    // Drupal SDC `juc_sdc_drupal_module:group` places children inside `group_slot`,
     // whereas `juc-astro` Group renders them via its default `<slot />`.
     slotMap: { group_slot: 'default' },
   },
 
-  'sdc.juc_sdc.heading': {
+  'sdc.juc_sdc_drupal_module.heading': {
     component: Heading,
     mapProps: (inputs) => {
       const props = cleanEmptyProps(inputs);
@@ -285,14 +285,14 @@ export const CANVAS_COMPONENT_MAP: Record<string, CanvasComponentRegistryEntry> 
     },
   },
 
-  'sdc.juc_sdc.text': {
+  'sdc.juc_sdc_drupal_module.text': {
     component: Text,
   },
 
-  'sdc.juc_sdc.section': {
+  'sdc.juc_sdc_drupal_module.section': {
     component: Section,
     slotLayout: 'section',
-    // Map Drupal `juc_sdc:section` slot names to `juc-astro` Section slots
+    // Map Drupal `juc_sdc_drupal_module:section` slot names to `juc-astro` Section slots
     slotMap: {
       header_slot: 'header',
       main_slot: 'default',

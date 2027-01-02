@@ -266,8 +266,9 @@ const {
     const errorAlert = document.getElementById('webform-error-alert');
     const errorText = document.getElementById('webform-error-text');
 
-    // Fall back to the live Cloudways Drupal host if data-drupal-base-url is unset.
-    const drupalBaseUrl = form.dataset.drupalBaseUrl || 'https://irulan.media';
+    // Fall back to the live Cloudways Drupal CMS host (`https://cms.irulan.media`
+    // after domain cutover) if data-drupal-base-url is unset.
+    const drupalBaseUrl = form.dataset.drupalBaseUrl || 'https://cms.irulan.media';
     const webformId = form.dataset.webformId || 'contact';
 
     // Helper: Reset all validation error messages

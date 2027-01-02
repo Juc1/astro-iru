@@ -33,10 +33,11 @@
 /**
  * Base URL of the Drupal 10/11 backend (no trailing slash).
  * Reads `DRUPAL_BASE_URL` from `astro/.env` locally (`http://irulan.ddev.site`)
- * or Cloudflare Workers Builds env vars in production.
+ * or Cloudflare Workers Builds env vars in production (`https://cms.irulan.media`
+ * after the domain cutover moving Astro to `https://irulan.media`).
  */
 export const DRUPAL_BASE_URL: string = (
-  import.meta.env.DRUPAL_BASE_URL || 'https://irulan.media'
+  import.meta.env.DRUPAL_BASE_URL || 'https://cms.irulan.media'
 ).replace(/\/+$/, '');
 
 /**

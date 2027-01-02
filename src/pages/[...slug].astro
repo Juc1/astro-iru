@@ -18,12 +18,13 @@
  * 3. Every other Canvas page (for example `/services`, `/sdc-animation-test`, or any
  *    brand-new Canvas page you create in Drupal) is generated automatically at its
  *    Drupal URL alias!
- * 4. The page's component tree is rendered recursively by `CanvasRenderer.astro`
- *    using the Drupal SDC -> Astro mapping in `src/lib/canvasComponentMap.ts`.
+ * 4. The page's component tree is rendered recursively by `SdcRenderer.astro`
+ *    (renamed from `CanvasRenderer.astro` to stay builder-agnostic across Canvas & Display Builder)
+ *    using the Drupal SDC -> Astro mapping in `src/lib/sdcComponentMap.ts`.
  *
  * EXTENDING:
  * - To support a new Drupal SDC on Canvas pages, add it to:
- *     `src/lib/canvasComponentMap.ts`
+ *     `src/lib/sdcComponentMap.ts`
  * - To let this wildcard route take over another existing dedicated page (such as `/contact`),
  *   remove that route file and delete its slug from `RESERVED_SLUGS` below.
  */
@@ -31,7 +32,8 @@
 import BaseHead from '../components/BaseHead.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import CanvasRenderer from '../components/CanvasRenderer.astro';
+// Renamed from CanvasRenderer.astro -> SdcRenderer.astro (builder-agnostic SDC tree renderer)
+import SdcRenderer from '../components/SdcRenderer.astro';
 import { getCanvasPages, type CanvasPage } from '../lib/drupal';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
@@ -53,7 +55,7 @@ export async function getStaticPaths() {
     'portfolio', // src/pages/portfolio/index.astro
     // NOTE: `'services'` was intentionally removed from RESERVED_SLUGS so Drupal Canvas
     // page `canvas_page: 2` (`/services`) is rendered dynamically via this wildcard route
-    // (`[...slug].astro` -> `CanvasRenderer.astro` -> `canvasComponentMap.ts`).
+    // (`[...slug].astro` -> `SdcRenderer.astro` -> `sdcComponentMap.ts`).
     'showcase', // src/pages/showcase.astro
     'rss.xml', // src/pages/rss.xml.js
   ]);
@@ -115,7 +117,7 @@ const pageDescription = page.description || SITE_DESCRIPTION;
       {
         page.tree.length > 0 ? (
           <div class="flex flex-col w-full gap-4 md:gap-8">
-            <CanvasRenderer nodes={page.tree} />
+            <SdcRenderer nodes={page.tree} />
           </div>
         ) : (
           <section class="max-w-4xl mx-auto px-4 md:px-8 py-16 text-center">

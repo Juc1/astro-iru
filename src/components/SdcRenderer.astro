@@ -1,13 +1,15 @@
 ---
 /**
  * =============================================================================
- * RECURSIVE DRUPAL CANVAS COMPONENT TREE RENDERER
+ * RECURSIVE DRUPAL SDC COMPONENT TREE RENDERER
  * =============================================================================
  *
- * @file src/components/CanvasRenderer.astro
- * @description Takes a list of normalized `CanvasComponentNode` items from
- *              Drupal Canvas JSON:API and recursively renders each one using
- *              the Astro component registered in `src/lib/canvasComponentMap.ts`.
+ * @file src/components/SdcRenderer.astro
+ * @description Renamed from `CanvasRenderer.astro` to reflect its builder-agnostic
+ *              role: takes a normalized component tree from `json_normaliser_for_astro`
+ *              (whether authored in Drupal Canvas or Display Builder / UI Patterns) and
+ *              recursively renders each node using the Astro component registered in
+ *              `src/lib/sdcComponentMap.ts`.
  *
  * ARCHITECTURE NOTES:
  * - Uses `<Astro.self />` for arbitrary nesting depth (e.g., Section -> Hero -> Group -> Heading/Text).
@@ -16,18 +18,19 @@
  *   named slot directives to be direct static children of the receiving component.
  * - Unknown / unmapped Drupal components:
  *     * In development (`astro dev`): renders a visible DaisyUI warning box showing
- *       the exact Drupal `component_id` to add to `src/lib/canvasComponentMap.ts`,
+ *       the exact Drupal `component_id` to add to `src/lib/sdcComponentMap.ts`,
  *       while still rendering any nested child components.
  *     * In production (`astro build`): logs a build-time warning and gracefully skips
  *       the unknown wrapper without crashing the static build.
  */
 
 import type { CanvasComponentNode } from '../lib/drupal';
+// Renamed from ../lib/canvasComponentMap -> ../lib/sdcComponentMap (builder-agnostic SDC registry)
 import {
   resolveCanvasComponent,
   resolveCanvasComponentProps,
   groupChildrenByAstroSlot,
-} from '../lib/canvasComponentMap';
+} from '../lib/sdcComponentMap';
 
 export interface Props {
   /** Ordered list of Canvas component tree nodes to render at this level. */
@@ -50,8 +53,8 @@ const isDev = import.meta.env.DEV;
       const fallbackChildren = Object.values(node.childrenBySlot || {}).flat();
 
       console.warn(
-        `[CanvasRenderer] Unmapped Drupal component "${node.componentId}" (uuid: ${node.uuid}). ` +
-          `Add it to src/lib/canvasComponentMap.ts to render it.`
+        `[SdcRenderer] Unmapped Drupal component "${node.componentId}" (uuid: ${node.uuid}). ` +
+          `Add it to src/lib/sdcComponentMap.ts to render it.`
       );
 
       if (isDev) {
@@ -59,10 +62,10 @@ const isDev = import.meta.env.DEV;
           <div class="alert alert-warning my-4 max-w-4xl mx-auto shadow-sm" role="status">
             <div class="flex flex-col gap-1 w-full">
               <div class="font-semibold text-sm">
-                Unmapped Drupal Canvas component: <code class="badge badge-neutral ml-1">{node.componentId}</code>
+                Unmapped Drupal SDC component: <code class="badge badge-neutral ml-1">{node.componentId}</code>
               </div>
               <p class="text-xs opacity-80">
-                Add this component ID to <code>astro/src/lib/canvasComponentMap.ts</code> to render it in Astro.
+                Add this component ID to <code>astro/src/lib/sdcComponentMap.ts</code> to render it in Astro.
               </p>
               {fallbackChildren.length > 0 && (
                 <div class="mt-3 border-t border-base-300 pt-3">

@@ -3,7 +3,8 @@
  * DRUPAL SDC -> ASTRO COMPONENT MAPPER (CANVAS PAGE REGISTRY)
  * =============================================================================
  *
- * @file src/lib/canvasComponentMap.ts
+ * @file src/lib/sdcComponentMap.ts
+ * @note Renamed from `canvasComponentMap.ts` to stay builder-agnostic across Drupal Canvas and Display Builder.
  * @description Central registry mapping Drupal 11 Canvas `component_id` strings
  *              (Single Directory Components and Blocks) to their corresponding
  *              Astro components.
@@ -17,7 +18,7 @@
  *      - `sdc.sdc_animation_lottie.lottie-player`
  *      - `sdc.sdc_animation_gsap.gsap-card`
  *      - `block.webform_block`
- * 3. `src/components/CanvasRenderer.astro` looks up each node's `component_id`
+ * 3. `src/components/SdcRenderer.astro` looks up each node's `component_id`
  *    in `CANVAS_COMPONENT_MAP`, transforms its props (via `mapProps` if provided),
  *    maps Drupal slot names to Astro slot names (via `slotMap`), and renders
  *    the matched Astro component recursively.
@@ -74,7 +75,7 @@ import { resolveDrupalUrl, type CanvasComponentNode } from './drupal';
 // -----------------------------------------------------------------------------
 
 /**
- * Declares which named-slot rendering pattern `CanvasRenderer.astro` should use.
+ * Declares which named-slot rendering pattern `SdcRenderer.astro` should use.
  *
  * Astro requires named `slot="..."` attributes to be direct static children of the
  * component tag, so components that check `Astro.slots.has(...)` declare their
@@ -99,7 +100,7 @@ export interface CanvasComponentRegistryEntry {
    */
   slotMap?: Record<string, string>;
   /**
-   * Declares which named slots `CanvasRenderer.astro` needs to wire up.
+   * Declares which named slots `SdcRenderer.astro` needs to wire up.
    * Defaults to `'default'` when omitted.
    */
   slotLayout?: CanvasSlotLayout;

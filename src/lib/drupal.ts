@@ -44,7 +44,7 @@ export const DRUPAL_BASE_URL: string = (
  * into an absolute URL pointing to `DRUPAL_BASE_URL`, leaving already-absolute URLs untouched.
  *
  * Useful for component-level asset paths such as Lottie JSON files referenced in
- * `canvasComponentMap.ts`.
+ * `sdcComponentMap.ts`.
  */
 export function resolveDrupalUrl(url: string | undefined | null): string | undefined {
   if (!url) return undefined;

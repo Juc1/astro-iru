@@ -20,7 +20,8 @@
 import BaseHead from '../components/BaseHead.astro';
 // Ported from Drupal theme SDC (web/themes/custom/irulan/components/animations/fruit-girl-unified/)
 import FruitGirlUnified from '../components/theme/FruitGirlUnified.astro';
-import { ThemeControllerCircles } from 'juc-astro';
+// Updated import from renamed package juc-astro -> juc-astro-components-node-module
+import { ThemeControllerCircles } from 'juc-astro-components-node-module';
 // Unified decoupled Header component: handles Logo, positioning, and Linkset menu drawer
 import Header from '../components/Header.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
@@ -51,19 +52,6 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 				class="homepage-theme-controller absolute top-[68%] left-[7%] z-50 w-[320px] max-w-[90%] opacity-0 invisible"
 			>
 				<ThemeControllerCircles />
-			</div>
-
-			<!-- Temporary visual verification badge for testing automatic Cloudflare Workers Builds.
-			     Updated to Test #2 after adding the `astro-iru` repo to the Cloudflare GitHub App's
-			     repository access list so GitHub push events reach Cloudflare Workers Builds.
-			     Positioned fixed in the bottom-right corner with high z-index so it is immediately visible
-			     above the full-width FruitGirlUnified SVG hero without shifting any existing page layout.
-			     Uses standard DaisyUI v5 semantic tokens (badge, badge-primary, shadow-md) so it respects
-			     the active data-theme palette. Safe to remove/revert once auto-deploy is confirmed. -->
-			<div class="fixed bottom-4 right-4 z-50">
-				<span class="badge badge-primary badge-lg shadow-md font-semibold">
-					Cloudflare Auto-Deploy Test #2 — Dec 5
-				</span>
 			</div>
 		</main>
 	</body>

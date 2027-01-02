@@ -1,12 +1,17 @@
-
+/*
+ * Custom DaisyUI v5 "mermaid" dark theme palette for Irulan (renamed from "aqua").
+ * - Deep ocean indigo base surfaces (base-100..300) with crisp icy cyan text
+ * - Bright aqua/mermaid cyan primary with violet secondary and pale gold accent
+ */
 @plugin "daisyui/theme" {
-  name: "aqua";
+  /* Renamed from "aqua" to "mermaid" */
+  name: "mermaid";
   default: false;
   prefersdark: false;
   color-scheme: "dark";
-  --color-base-100: oklch(37% 0.146 265.522);
-  --color-base-200: oklch(28% 0.091 267.935);
-  --color-base-300: oklch(22% 0.091 267.935);
+  --color-base-100: oklch(15% 0.09 281.288);
+  --color-base-200: oklch(20% 0.09 281.288);
+  --color-base-300: oklch(25% 0.09 281.288);
   --color-base-content: oklch(90% 0.058 230.902);
   --color-primary: oklch(85.661% 0.144 198.645);
   --color-primary-content: oklch(40.124% 0.068 197.603);

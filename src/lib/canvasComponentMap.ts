@@ -55,7 +55,7 @@ import {
   ThemeController,
   ThemeControllerCircles,
   ThemeControllerToggle,
-} from 'juc-astro';
+} from 'juc-astro-components-node-module';
 
 // -----------------------------------------------------------------------------
 // 3. IMPORT LOCAL ASTRO COMPONENTS (CUSTOM ANIMATIONS & DRUPAL BLOCKS)

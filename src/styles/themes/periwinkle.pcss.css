@@ -1,17 +1,18 @@
 @plugin "daisyui/theme" {
-  name: "purple";
+  name: "periwinkle";
   default: false;
   prefersdark: false;
   color-scheme: "light";
-  --color-base-100: oklch(97% 0.014 290);
-  --color-base-200: oklch(93% 0.025 290);
-  --color-base-300: oklch(88% 0.05 290);
+  --color-base-100: oklch(0.9729 0.0158 106.69);
+  --color-base-200: oklch(0.8761 0.0149 106.7);
+  /* Added missing trailing semicolon so --color-base-content below is parsed properly */
+  --color-base-300: oklch(0.7769 0.0125 106.69);
   --color-base-content: oklch(30% 0.08 290);
-  --color-primary: oklch(55% 0.2 290);
+  --color-primary: oklch(0.6378 0.167 274.55);
   --color-primary-content: oklch(98% 0 0);
   --color-secondary: oklch(65% 0.18 310);
   --color-secondary-content: oklch(98% 0 0);
-  --color-accent: oklch(75% 0.12 250);
+  --color-accent: oklch(0.7285 0.1344 1.08);
   --color-accent-content: oklch(25% 0.05 250);
   --color-neutral: oklch(25% 0.04 290);
   --color-neutral-content: oklch(95% 0.01 290);

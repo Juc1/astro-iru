@@ -1,0 +1,55 @@
+/*
+ * Custom DaisyUI v5 "tangerine" dark theme palette for Irulan (renamed from "orange").
+ * - Dark slate base surfaces (base-100..300) with crisp white base-content text
+ * - Vibrant tangerine primary (drives primary buttons, logo fill, and the tangerine swatch circle)
+ * - Terracotta secondary and golden amber accent for warm, cohesive hierarchy
+ */
+@plugin "daisyui/theme" {
+  /* Renamed from "orange" to "tangerine" to match the vibrant tangerine primary palette */
+  name: "tangerine";
+  default: true;
+  prefersdark: false;
+  /* Dark color-scheme matches the dark slate base-100..300 surfaces & white text */
+  color-scheme: "dark";
+
+  --color-base-100: oklch(0.2781 0.0296 256.85);
+  --color-base-200: oklch(0.2491 0.0264 255.77);
+  --color-base-300: oklch(0.2234 0.0229 254.29);
+  --color-base-content: oklch(1 0 0);
+
+  /* Vibrant tangerine primary (buttons, links, logo, theme controller circle) */
+  --color-primary: oklch(66% 0.21 48);
+  --color-primary-content: oklch(99% 0.005 75);
+
+  /* Warm terracotta / burnt sienna secondary */
+  --color-secondary: oklch(58% 0.16 28);
+  --color-secondary-content: oklch(98% 0.01 70);
+
+  /* Golden marigold amber accent */
+  --color-accent: oklch(78% 0.165 78);
+  --color-accent-content: oklch(26% 0.06 55);
+
+  /* Deep warm charcoal-brown neutral for dark elements */
+  --color-neutral: oklch(30% 0.045 45);
+  --color-neutral-content: oklch(95% 0.015 75);
+
+  /* Semantic status colors */
+  --color-info: oklch(72% 0.14 230);
+  --color-info-content: oklch(22% 0.06 235);
+  --color-success: oklch(72% 0.15 155);
+  --color-success-content: oklch(22% 0.06 155);
+  --color-warning: oklch(80% 0.17 80);
+  --color-warning-content: oklch(25% 0.07 60);
+  --color-error: oklch(62% 0.22 25);
+  --color-error-content: oklch(98% 0.01 25);
+
+  /* Shape & depth tokens */
+  --radius-selector: 1rem;
+  --radius-field: 2rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}

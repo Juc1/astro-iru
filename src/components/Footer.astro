@@ -38,7 +38,22 @@ const {
   className = '',
 } = Astro.props;
 
-const currentYear = new Date().getFullYear();
+// Capture the exact build timestamp once at build time (`astro build` on Cloudflare Workers Builds;
+// evaluated per request during local `astro dev`). Format in UTC so timestamps are unambiguous
+// regardless of Cloudflare build runner or visitor timezone.
+const buildDate = new Date();
+const currentYear = buildDate.getFullYear();
+const buildIso = buildDate.toISOString();
+const buildTimestampFormatted = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'UTC',
+  hour12: false,
+}).format(buildDate);
+const buildTooltip = `Last built: ${buildTimestampFormatted} UTC`;
 ---
 
 <!-- Site Footer: mirrors Drupal web/themes/custom/irulan/templates/includes/footer.html.twig -->
@@ -52,14 +67,25 @@ const currentYear = new Date().getFullYear();
     <p>
     <!-- Phosphor Icon: Rendered as pure inline SVG at build time with zero client JS.
          Uses DaisyUI v5 semantic token `text-primary` so the rocket adapts to the active
-         data-theme palette (orange, purple, coffee, aqua, etc.) instead of staying red (`text-error`). -->
+         data-theme palette (tangerine, periwinkle, coffee, coral, mermaid, etc.).
+         Wrapped in DaisyUI `.tooltip` (`data-tip`) + native `title` so hovering over the
+         rocket discreetly reveals the exact Astro build timestamp without visual clutter. -->
     <span class="inline-flex items-center gap-1 text-xs">
       <span>Built with <a href="https://www.drupal.org/">Drupal 11</a> + <a href="https://daisyui.com/">DaisyUI</a> + <a href="https://astro.build/">Astro</a></span>
-      <Icon
-        name="ph:rocket-fill"
-        class="w-4 h-4 text-primary inline-block align-text-bottom motion-safe:hover:scale-125 transition-transform"
-        aria-hidden="true"
-      />
+      <span
+        class="tooltip tooltip-top inline-flex items-center cursor-help"
+        data-tip={buildTooltip}
+        title={buildTooltip}
+        data-built-at={buildIso}
+        tabindex="0"
+        aria-label={buildTooltip}
+      >
+        <Icon
+          name="ph:rocket-fill"
+          class="w-4 h-4 text-primary inline-block align-text-bottom motion-safe:hover:scale-125 transition-transform"
+          aria-hidden="true"
+        />
+      </span>
     </span>
     </p>
   </div>

@@ -24,7 +24,8 @@ import BaseHead from '../../components/BaseHead.astro';
 // Unified decoupled Header component: handles Logo, ThemeControllerCircles, and Linkset menu drawer
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
-import { DaisyCardTeaser } from 'juc-astro';
+// Updated import from renamed package juc-astro -> juc-astro-components-node-module
+import { DaisyCardTeaser } from 'juc-astro-components-node-module';
 import { getNodes, type AstroNode } from '../../lib/drupal';
 import type { ArticleFields } from '../../layouts/ArticleLayout.astro';
 import { SITE_DESCRIPTION } from '../../consts';

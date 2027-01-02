@@ -6,14 +6,17 @@
 @plugin "daisyui";
 
 /*
- * Custom DaisyUI v5 theme palettes ported from Drupal theme irulan (web/themes/custom/irulan/src/themes/)
+ * Custom DaisyUI v5 theme palettes synced 1:1 with Drupal theme irulan (web/themes/custom/irulan/src/themes/)
+ * - Renamed orange -> tangerine (default dark theme) and aqua -> mermaid
+ * - Added coral, retro, periwinkle (replacing purple)
+ * - Removed unused pink, bumblebee, lemonade themes
  */
-@import "./themes/orange.pcss.css";
-@import "./themes/pink.pcss.css";
-@import "./themes/purple.pcss.css";
+@import "./themes/tangerine.pcss.css";
+@import "./themes/coral.pcss.css";
+@import "./themes/retro.pcss.css";
+@import "./themes/periwinkle.pcss.css";
 @import "./themes/coffee.pcss.css";
-@import "./themes/aqua.pcss.css";
-@import "./themes/lemonade.pcss.css";
+@import "./themes/mermaid.pcss.css";
 @import "./themes/valentine.pcss.css";
 @import "./themes/dark.pcss.css";
 
@@ -23,13 +26,14 @@
  *
  * Why `../../node_modules/...` instead of `../../../daisyui-astro/...`:
  * - On Cloudflare (and any CI/CD container), sibling folders outside `astro/`
- *   do not exist; `npm install` installs `daisyui-astro` and `juc-astro` into
+ *   do not exist; `npm install` installs `juc-astro-components-node-module` into
  *   `astro/node_modules/`.
- * - Without scanning `node_modules/juc-astro/src`,
+ * - Without scanning `node_modules/juc-astro-components-node-module/src`,
  *   Tailwind v4 purges `.drawer-side`, `.drawer-toggle`, `.drawer-content`,
  *   `.hero-content`, `lg:flex-row`, and `lg:basis-1/2` on remote builds.
  */
-@source "../../node_modules/juc-astro/src";
+/* Updated package path after renaming juc-astro -> juc-astro-components-node-module */
+@source "../../node_modules/juc-astro-components-node-module/src";
 
 /**
  * ==============================================================================

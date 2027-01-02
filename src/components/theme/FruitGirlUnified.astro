@@ -51,14 +51,32 @@ const {
   style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:1.5;"
 >
   <defs>
-    <!-- Dynamic color matrix filter for the bottom illustration layer -->
+    <!--
+      Dynamic SVG filter chains for the bottom & top illustration layers.
+      Each chains 3 primitives driven by the script below:
+      1. feColorMatrix[type="hueRotate"]  -> rotates the blue source image around the hue wheel
+      2. feColorMatrix[type="saturate"]   -> adjusts saturation (1 = unchanged; e.g. 0.45 for coffee)
+      3. feComponentTransfer (gamma)      -> darkens midtones while keeping white highlights crisp
+                                             (exponent 1 = unchanged; e.g. 2.0 for coffee brown)
+    -->
     <filter id="filter-bottom">
-      <feColorMatrix id="matrix-bottom" in="SourceGraphic" type="hueRotate" values="0" result="A" />
+      <feColorMatrix id="matrix-bottom" in="SourceGraphic" type="hueRotate" values="0" result="hue" />
+      <feColorMatrix id="saturate-bottom" in="hue" type="saturate" values="1" result="sat" />
+      <feComponentTransfer id="gamma-bottom" in="sat">
+        <feFuncR type="gamma" amplitude="1" exponent="1" offset="0" />
+        <feFuncG type="gamma" amplitude="1" exponent="1" offset="0" />
+        <feFuncB type="gamma" amplitude="1" exponent="1" offset="0" />
+      </feComponentTransfer>
     </filter>
 
-    <!-- Dynamic color matrix filter for the top illustration layer -->
     <filter id="filter-top">
-      <feColorMatrix id="matrix-top" in="SourceGraphic" type="hueRotate" values="0" result="A" />
+      <feColorMatrix id="matrix-top" in="SourceGraphic" type="hueRotate" values="0" result="hue" />
+      <feColorMatrix id="saturate-top" in="hue" type="saturate" values="1" result="sat" />
+      <feComponentTransfer id="gamma-top" in="sat">
+        <feFuncR type="gamma" amplitude="1" exponent="1" offset="0" />
+        <feFuncG type="gamma" amplitude="1" exponent="1" offset="0" />
+        <feFuncB type="gamma" amplitude="1" exponent="1" offset="0" />
+      </feComponentTransfer>
     </filter>
 
     <!-- Wipe clip path used by GSAP to transition between layers -->
@@ -216,48 +234,107 @@ const {
     const mask = document.querySelector("#mask");
     const matrixTop = document.querySelector("#matrix-top");
     const matrixBottom = document.querySelector("#matrix-bottom");
+    // Chained saturation & gamma primitives so dark/earthy themes like `coffee` render true
+    // roasted brown instead of bright orange, while other themes stay at neutral (1 / 1).
+    const saturateTop = document.querySelector("#saturate-top");
+    const saturateBottom = document.querySelector("#saturate-bottom");
+    const gammaFuncsTop = document.querySelectorAll("#gamma-top feFuncR, #gamma-top feFuncG, #gamma-top feFuncB");
+    const gammaFuncsBottom = document.querySelectorAll("#gamma-bottom feFuncR, #gamma-bottom feFuncG, #gamma-bottom feFuncB");
 
-    // Theme-to-Hue rotation mapping matching DaisyUI themes defined in irulan/daisyui_sdc
-    const themeToConfig: Record<string, { hue: number; label: string }> = {
-      orange:    { hue: 180, label: "Orange" },
-      retro:     { hue: 60,  label: "Retro Pink" },
-      coffee:    { hue: 160, label: "Coffee Gold" },
-      valentine: { hue: 280, label: "Valentine Magenta" },
-      aqua:      { hue: 300, label: "Aqua Cyan" },
-      // Aliases and system fallbacks
-      pink:      { hue: 60,  label: "Pink" },
-      dark:      { hue: 120, label: "Dark Red" },
-      lemonade:  { hue: 240, label: "Lemonade Green" },
-      irulan:    { hue: 0,   label: "Irulan Default" },
-      default:   { hue: 0,   label: "Default" },
+    interface ThemeFilterConfig {
+      hue: number;
+      saturate?: number;
+      gamma?: number;
+      amplitude?: number;
+      offset?: number;
+      label?: string;
+    }
+
+    // Theme-to-filter mapping synced 1:1 with Drupal SDC `irulan:fruit-girl-unified`
+    // (renamed orange -> tangerine, aqua -> mermaid; added coral & periwinkle; removed pink & lemonade)
+    const themeToConfig: Record<string, ThemeFilterConfig> = {
+      // Complementary sky-blue hero for the tangerine theme (renamed from orange)
+      tangerine:  { hue: 307, saturate: 1.35, gamma: 0.62, amplitude: 0.85, offset: 0.15, label: "Tangerine (Sky Blue Hero)" },
+      retro:      { hue: 60,  label: "Retro Pink" },
+      // Coffee combines hueRotate(165) + desaturation (0.45) + gamma darkening (2.0)
+      // to turn the vivid blue base image into deep roasted coffee brown while preserving whites.
+      coffee:     { hue: 165, saturate: 0.45, gamma: 2.0, label: "Coffee Brown" },
+      coral:      { hue: 70,  label: "Coral" },
+      valentine:  { hue: 280, label: "Valentine Magenta" },
+      // Renamed from aqua -> mermaid
+      mermaid:    { hue: 300, label: "Mermaid Cyan" },
+      periwinkle: { hue: 0,   saturate: 9, label: "Periwinkle" },
+      // System fallbacks (removed deleted pink & lemonade themes)
+      dark:       { hue: 120, label: "Dark Red" },
+      irulan:     { hue: 0,   label: "Irulan Default" },
+      default:    { hue: 0,   label: "Default" },
     };
+
+    function normalizeFilterConfig(config?: ThemeFilterConfig) {
+      return {
+        hue: config?.hue ?? 0,
+        saturate: config?.saturate ?? 1,
+        gamma: config?.gamma ?? 1,
+        amplitude: config?.amplitude ?? 1,
+        offset: config?.offset ?? 0,
+      };
+    }
+
+    function applyFilterLayer(layer: "top" | "bottom", config: ThemeFilterConfig) {
+      const normalized = normalizeFilterConfig(config);
+      const matrixEl = layer === "top" ? matrixTop : matrixBottom;
+      const saturateEl = layer === "top" ? saturateTop : saturateBottom;
+      const gammaEls = layer === "top" ? gammaFuncsTop : gammaFuncsBottom;
+
+      if (matrixEl) {
+        gsap.set(matrixEl, { attr: { values: normalized.hue } });
+      }
+      if (saturateEl) {
+        gsap.set(saturateEl, { attr: { values: normalized.saturate } });
+      }
+      if (gammaEls.length) {
+        gsap.set(gammaEls, {
+          attr: {
+            amplitude: normalized.amplitude,
+            exponent: normalized.gamma,
+            offset: normalized.offset,
+          },
+        });
+      }
+    }
 
     // Detect initial theme on DOM load
     const currentActiveTheme = document.documentElement.getAttribute("data-theme") ||
                                localStorage.getItem("theme") ||
                                "irulan";
-    const initialConfig = themeToConfig[currentActiveTheme] || { hue: 0, label: currentActiveTheme };
+    const initialConfig = normalizeFilterConfig(themeToConfig[currentActiveTheme]);
 
-    let currentHue = initialConfig.hue;
+    let currentConfig = initialConfig;
     let isTopVisible = true;
     let isAnimating = false;
 
-    // Initialize SVG filter matrix matching the initial active theme
+    // Initialize both SVG filter layers matching the initial active theme
     if (matrixTop && matrixBottom && mask) {
-      gsap.set(matrixTop, { attr: { values: initialConfig.hue } });
-      gsap.set(matrixBottom, { attr: { values: initialConfig.hue } });
+      applyFilterLayer("top", initialConfig);
+      applyFilterLayer("bottom", initialConfig);
       gsap.set(mask, { attr: { x: 0 } });
     }
 
     // Core wipe transition (GSAP 2-layer ping-pong reveal across artwork)
-    function triggerWipe(targetHue: number, onCompleteCallback?: () => void) {
-      if (targetHue === currentHue && !isAnimating) return;
+    function triggerWipe(rawTargetConfig: ThemeFilterConfig, onCompleteCallback?: () => void) {
+      const targetConfig = normalizeFilterConfig(rawTargetConfig);
+      const isSameConfig =
+        targetConfig.hue === currentConfig.hue &&
+        targetConfig.saturate === currentConfig.saturate &&
+        targetConfig.gamma === currentConfig.gamma;
+
+      if (isSameConfig && !isAnimating) return;
       if (isAnimating) return;
       isAnimating = true;
 
       if (isTopVisible) {
-        // Top layer is visible: set Bottom layer to target hue and wipe mask across
-        gsap.set(matrixBottom, { attr: { values: targetHue } });
+        // Top layer is visible: set Bottom layer to target filter and wipe mask across
+        applyFilterLayer("bottom", targetConfig);
         gsap.to(mask, {
           attr: { x: 2000 },
           duration: 2.5,
@@ -266,13 +343,13 @@ const {
             gsap.set(mask, { attr: { x: -2000 } });
             isTopVisible = false;
             isAnimating = false;
-            currentHue = targetHue;
+            currentConfig = targetConfig;
             if (onCompleteCallback) onCompleteCallback();
           }
         });
       } else {
-        // Bottom layer is visible: set Top layer to target hue and wipe mask back
-        gsap.set(matrixTop, { attr: { values: targetHue } });
+        // Bottom layer is visible: set Top layer to target filter and wipe mask back
+        applyFilterLayer("top", targetConfig);
         gsap.to(mask, {
           attr: { x: 0 },
           duration: 2.5,
@@ -281,7 +358,7 @@ const {
             gsap.set(mask, { attr: { x: 0 } });
             isTopVisible = true;
             isAnimating = false;
-            currentHue = targetHue;
+            currentConfig = targetConfig;
             if (onCompleteCallback) onCompleteCallback();
           }
         });
@@ -294,7 +371,7 @@ const {
         if (mutation.type === "attributes" && mutation.attributeName === "data-theme") {
           const newTheme = document.documentElement.getAttribute("data-theme") || "default";
           const targetConfig = themeToConfig[newTheme] || { hue: 0 };
-          triggerWipe(targetConfig.hue);
+          triggerWipe(targetConfig);
         }
       }
     });

@@ -56,9 +56,11 @@ const menuItems: MenuItem[] = await getMainMenu();
               class="flex flex-wrap justify-between md:flex-nowrap md:w-auto md:relative md:max-w-[375px] text-base font-medium"
               data-level="1"
             >
+              {/* Apply DaisyUI `text-primary` and `border-primary` tokens to match Drupal's
+                  `menu--main.html.twig` so top-level nav aligns with logo & hero display text. */}
               <a
                 href={item.url}
-                class="flex min-h-[44px] shrink-1 grow-1 basis-0 md:basis-auto items-center gap-1 border-b-2 p-2 duration-300 md:min-h-auto border-transparent hover:border-base-content focus:border-base-content xl:px-3 text-base-content hover:text-primary transition-colors no-underline"
+                class="flex min-h-[44px] shrink-1 grow-1 basis-0 md:basis-auto items-center gap-1 border-b-2 p-2 duration-300 md:min-h-auto border-transparent hover:border-primary focus:border-primary xl:px-3 text-primary transition-colors no-underline"
                 data-level="1"
               >
                 {item.title}
@@ -76,9 +78,10 @@ const menuItems: MenuItem[] = await getMainMenu();
       {
         menuItems.map((item) => (
           <li class="flex flex-col w-full text-base font-medium" data-level="1">
+            {/* Match Drupal `menu--main.html.twig` primary link token inside mobile drawer */}
             <a
               href={item.url}
-              class="flex min-h-[44px] items-center gap-2 p-3 rounded-lg border-b border-base-300/40 text-base-content hover:text-primary hover:bg-base-200 transition-colors no-underline"
+              class="flex min-h-[44px] items-center gap-2 p-3 rounded-lg border-b border-base-300/40 text-primary hover:opacity-80 hover:bg-base-200 transition-colors no-underline"
               data-level="1"
             >
               {item.title}

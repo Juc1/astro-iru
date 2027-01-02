@@ -183,16 +183,19 @@ const {
     stroke: var(--color-secondary, #1d3f72);
   }
 
+  /* Hero SVG text and chevron use DaisyUI `--color-primary` (matching Drupal's
+     `fruit-girl-unified.css`, logo, and display headings) instead of `--color-base-content`,
+     so "Websites with..." renders in the active theme's primary color rather than white. */
   .svgtext text {
     font-family: "Poppins", system-ui, -apple-system, sans-serif;
     font-size: 48px;
-    fill: var(--color-base-content, #ffffff);
+    fill: var(--color-primary, #ffffff);
   }
 
   #chevron {
     font-family: "Lato", system-ui, -apple-system, sans-serif;
     font-size: 84px;
-    fill: var(--color-base-content, #ffffff);
+    fill: var(--color-primary, #ffffff);
   }
 
   .icon-primary {
@@ -323,10 +326,13 @@ const {
     // Core wipe transition (GSAP 2-layer ping-pong reveal across artwork)
     function triggerWipe(rawTargetConfig: ThemeFilterConfig, onCompleteCallback?: () => void) {
       const targetConfig = normalizeFilterConfig(rawTargetConfig);
+      // Compare all 5 SVG filter parameters (including amplitude & offset) to match Drupal's fruit-girl-unified.js
       const isSameConfig =
         targetConfig.hue === currentConfig.hue &&
         targetConfig.saturate === currentConfig.saturate &&
-        targetConfig.gamma === currentConfig.gamma;
+        targetConfig.gamma === currentConfig.gamma &&
+        targetConfig.amplitude === currentConfig.amplitude &&
+        targetConfig.offset === currentConfig.offset;
 
       if (isSameConfig && !isAnimating) return;
       if (isAnimating) return;

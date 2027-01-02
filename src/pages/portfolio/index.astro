@@ -56,8 +56,9 @@ const pageTitle = 'Portfolio | Irulan Media';
 		{/* Standardized Decoupled Site Header Component */}
 		<Header isFront={false} />
 
-		<!-- Main Portfolio Content Container -->
-		<main class="w-full max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
+		<!-- Main Portfolio Content Container: replaced fixed `max-w-7xl` (1280px) with `lg:max-w-[90%]`
+		     so Portfolio aligns with the 90% Canvas `Section` width used across the site. -->
+		<main class="w-full lg:max-w-[90%] mx-auto px-4 md:px-8 py-8 md:py-12">
 			<!-- Page Heading -->
 			<div class="mb-10 text-center md:text-left border-b border-base-300 pb-6">
 				<h1 class="text-4xl md:text-5xl font-bold tracking-tight text-base-content">
